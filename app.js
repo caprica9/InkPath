@@ -45,6 +45,9 @@ let selectedDate = null;
 let selectedStyleFilter = 'all';
 let notebookIndex = 0;
 let activeEntryId = null;
+let editingEntryId = null;
+let existingArtOnEdit = null;
+let existingAudioOnEdit = null;
 let exportFormat = 'story';
 let exportScope = 'daily';
 let composerStyle = 'pencil';
@@ -940,11 +943,121 @@ document.getElementById('copy-caption-btn').addEventListener('click', () => {
 });
 
 // Composer
+function setStyleSelection(style) {
+  composerStyle = style || 'pencil';
+  document.querySelectorAll('.style-pick-btn').forEach(b => {
+    const on = b.dataset.pickStyle === composerStyle;
+    b.classList.toggle('border-2', on); b.classList.toggle('border-[#24211c]', on);
+    b.classList.toggle('border', !on); b.classList.toggle('border-[#24211c]/20', !on);
+  });
+}
+
+function setTextMode(mode) {
+  composerTextMode = mode === 'polish' ? 'polish' : 'verbatim';
+  const vBtn = document.getElementById('mode-verbatim');
+  const pBtn = document.getElementById('mode-polish');
+  if (composerTextMode === 'polish') {
+    pBtn.className = 'px-2.5 py-1 rounded-md bg-white text-[#24211c] shadow-sm';
+    vBtn.className = 'px-2.5 py-1 rounded-md text-[#6c6458]';
+  } else {
+    vBtn.className = 'px-2.5 py-1 rounded-md bg-white text-[#24211c] shadow-sm';
+    pBtn.className = 'px-2.5 py-1 rounded-md text-[#6c6458]';
+  }
+}
+
+function renderComposerMediaPreview() {
+  const preview = document.getElementById('composer-media-preview');
+  preview.innerHTML = composerMedia.map((m, idx) => `
+    <div class="relative rounded-xl overflow-hidden border border-[#24211c]/20 bg-white">
+      ${m.type === 'video' ? `<video src="${m.src}" class="w-full h-20 object-cover"></video>` : `<img src="${m.src}" class="w-full h-20 object-cover" />`}
+      <button type="button" data-rm-media="${idx}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white text-[10px] font-bold">×</button>
+    </div>`).join('');
+  preview.querySelectorAll('[data-rm-media]').forEach(btn => btn.addEventListener('click', () => {
+    composerMedia.splice(Number(btn.dataset.rmMedia), 1);
+    renderComposerMediaPreview();
+  }));
+}
+
+function resetComposerState() {
+  editingEntryId = null;
+  existingArtOnEdit = null;
+  existingAudioOnEdit = null;
+  composerMedia = [];
+  composerAudioUrl = null;
+  composerAudioBlob = null;
+  composerCustomCoords = null;
+  document.getElementById('composer-form').reset();
+  document.getElementById('input-date').value = TODAY_ISO;
+  document.getElementById('composer-heading').textContent = 'New Sketch Entry';
+  document.getElementById('submit-entry-btn').textContent = 'Sketch This Entry';
+  setStyleSelection('pencil');
+  setTextMode('verbatim');
+  renderComposerMediaPreview();
+  document.getElementById('voice-preview-box').classList.add('hidden');
+  document.getElementById('voice-status').textContent = '';
+}
+
+function openEditModal(id) {
+  const entry = entries.find(e => e.id === id);
+  if (!entry) return;
+  editingEntryId = entry.id;
+  existingArtOnEdit = entry.art || null;
+  existingAudioOnEdit = entry.audioUrl || null;
+
+  document.getElementById('composer-heading').textContent = 'Edit Sketch Entry';
+  document.getElementById('submit-entry-btn').textContent = 'Save Changes';
+  document.getElementById('input-title').value = entry.title || '';
+  document.getElementById('input-date').value = entry.date || TODAY_ISO;
+  document.getElementById('input-note').value = entry.text || '';
+  document.getElementById('input-location-label').value = entry.location?.label || '';
+  composerCustomCoords = (entry.location && typeof entry.location.lat === 'number' && typeof entry.location.lng === 'number')
+    ? { lat: entry.location.lat, lng: entry.location.lng }
+    : null;
+
+  setStyleSelection(entry.style || 'pencil');
+  setTextMode(entry.textMode || 'verbatim');
+
+  // Show existing photos/videos (including real photo promoted to entry.art) so user can keep, add, or remove
+  const disp = getDisplayMedia(entry);
+  composerMedia = [];
+  if (disp.heroIsRealPhoto && disp.heroSrc) {
+    composerMedia.push({ type: 'photo', src: disp.heroSrc, file: null });
+    existingArtOnEdit = null;
+  }
+  (disp.restMedia || []).forEach(m => {
+    composerMedia.push({ type: m.type || 'photo', src: m.src, file: null });
+  });
+  renderComposerMediaPreview();
+
+  if (entry.audioUrl) {
+    composerAudioUrl = entry.audioUrl;
+    document.getElementById('composer-audio-preview').src = entry.audioUrl;
+    document.getElementById('voice-preview-box').classList.remove('hidden');
+    document.getElementById('voice-status').textContent = 'Existing voice note attached';
+  } else {
+    composerAudioUrl = null;
+    document.getElementById('voice-preview-box').classList.add('hidden');
+    document.getElementById('voice-status').textContent = '';
+  }
+
+  document.getElementById('entry-modal').classList.add('hidden');
+  document.getElementById('composer-modal').classList.remove('hidden');
+  if (window.lucide) window.lucide.createIcons();
+}
+
+document.getElementById('edit-entry-btn').addEventListener('click', () => {
+  if (activeEntryId) openEditModal(activeEntryId);
+});
+
 document.getElementById('open-composer-btn').addEventListener('click', () => {
+  resetComposerState();
   document.getElementById('composer-modal').classList.remove('hidden');
   if (window.lucide) window.lucide.createIcons();
 });
-document.getElementById('close-composer-btn').addEventListener('click', () => document.getElementById('composer-modal').classList.add('hidden'));
+document.getElementById('close-composer-btn').addEventListener('click', () => {
+  resetComposerState();
+  document.getElementById('composer-modal').classList.add('hidden');
+});
 
 document.getElementById('mode-verbatim').addEventListener('click', () => {
   composerTextMode = 'verbatim';
@@ -972,16 +1085,7 @@ document.getElementById('input-media').addEventListener('change', e => {
   Array.from(e.target.files || []).forEach(file => {
     composerMedia.push({ type: file.type.startsWith('video/') ? 'video' : 'photo', src: URL.createObjectURL(file), file });
   });
-  const preview = document.getElementById('composer-media-preview');
-  preview.innerHTML = composerMedia.map((m, idx) => `
-    <div class="relative rounded-xl overflow-hidden border border-[#24211c]/20 bg-white">
-      ${m.type === 'video' ? `<video src="${m.src}" class="w-full h-20 object-cover"></video>` : `<img src="${m.src}" class="w-full h-20 object-cover" />`}
-      <button type="button" data-rm-media="${idx}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white text-[10px] font-bold">×</button>
-    </div>`).join('');
-  preview.querySelectorAll('[data-rm-media]').forEach(btn => btn.addEventListener('click', () => {
-    composerMedia.splice(Number(btn.dataset.rmMedia), 1);
-    btn.parentElement.remove();
-  }));
+  renderComposerMediaPreview();
   e.target.value = '';
 });
 
@@ -1070,8 +1174,9 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
   const rawNote = document.getElementById('input-note').value.trim();
   if (!rawNote) return;
 
+  const isEditing = Boolean(editingEntryId);
   submitBtn.disabled = true;
-  submitBtn.textContent = 'Sketching entry...';
+  submitBtn.textContent = isEditing ? 'Saving changes...' : 'Sketching entry...';
 
   const presetVal = document.getElementById('input-location-preset').value.split(',');
   const location = {
@@ -1083,11 +1188,11 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
   let aiTitle = document.getElementById('input-title').value.trim();
   let aiText = rawNote;
   let aiMood = composerTextMode === 'polish' ? 'Reflected' : 'Raw Note';
-  let aiArt = STYLE_META[composerStyle].art;
+  let aiArt = (isEditing && existingArtOnEdit) ? existingArtOnEdit : STYLE_META[composerStyle].art;
   let gotFreshAiArt = false;
 
-  // Call Netlify /api/create-sketch function if deployed
-  try {
+  // Skip AI rewrite on edit when user chose Verbatim so exact edits save instantaneously
+  if (!isEditing || composerTextMode === 'polish') try {
     const res = await fetch('/api/create-sketch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1102,7 +1207,8 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
     }
   } catch (_) {}
 
-  const entryId = 'e-' + Date.now();
+  const existingObj = isEditing ? entries.find(x => x.id === editingEntryId) : null;
+  const entryId = isEditing ? editingEntryId : ('e-' + Date.now());
   // Compress AI sketch data URL if returned so Firestore stays well under 1MB per doc
   if (aiArt && aiArt.startsWith('data:image/')) {
     aiArt = (await compressImageToDataUrl(aiArt, 820, 0.72)) || aiArt;
@@ -1121,8 +1227,9 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
   let finalAudioUrl = composerAudioUrl;
 
   const firstPhoto = uploadedMedia.find(m => m.type === 'photo');
-  const heroArt = (firstPhoto && !gotFreshAiArt) ? firstPhoto.src : aiArt;
-  const remainingMedia = (firstPhoto && !gotFreshAiArt)
+  const hasRealExistingArt = isEditing && existingArtOnEdit && !DEFAULT_ARTS.has(existingArtOnEdit) && !/assets\/(pencil|watercolor|charcoal|comic)\.jpg/i.test(existingArtOnEdit);
+  const heroArt = (firstPhoto && !gotFreshAiArt && !hasRealExistingArt) ? firstPhoto.src : aiArt;
+  const remainingMedia = (firstPhoto && !gotFreshAiArt && !hasRealExistingArt)
     ? uploadedMedia.filter(m => m !== firstPhoto)
     : uploadedMedia;
 
@@ -1140,7 +1247,13 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
     audioUrl: finalAudioUrl || null
   };
 
-  entries.unshift(newEntry);
+  if (isEditing) {
+    const idx = entries.findIndex(x => x.id === entryId);
+    if (idx !== -1) entries[idx] = { ...existingObj, ...newEntry };
+    else entries.unshift(newEntry);
+  } else {
+    entries.unshift(newEntry);
+  }
   saveLocalEntries();
   if (fbDb && fbUser && fbMods) {
     try {
@@ -1155,20 +1268,15 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
     }
   }
 
-  composerMedia = []; composerAudioUrl = null; composerAudioBlob = null; composerCustomCoords = null;
-  document.getElementById('composer-form').reset();
-  document.getElementById('input-date').value = TODAY_ISO;
-  document.getElementById('composer-media-preview').innerHTML = '';
-  document.getElementById('voice-preview-box').classList.add('hidden');
-  document.getElementById('voice-status').textContent = '';
+  resetComposerState();
   document.getElementById('composer-modal').classList.add('hidden');
   submitBtn.disabled = false;
-  submitBtn.textContent = 'Sketch This Entry';
 
-  selectedDate = null; notebookIndex = 0;
+  selectedDate = null;
+  if (!isEditing) notebookIndex = 0;
   renderAll();
   openEntryModal(newEntry.id);
-  showToast('Sketch entry saved!');
+  showToast(isEditing ? 'Changes saved!' : 'Sketch entry saved!');
 });
 
 // PIN Lock
@@ -1222,7 +1330,7 @@ document.getElementById('pin-unlock-bypass').addEventListener('click', () => doc
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=5').then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=6').then(reg => reg.update()).catch(() => {});
 }
 
 renderAll();
