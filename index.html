@@ -12,10 +12,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
 </head>
 <body>
   <div class="app-shell">
@@ -24,7 +25,7 @@
         <div class="flex items-center gap-2.5">
           <img src="./icon-192.png" alt="InkPath" class="w-9 h-9 rounded-xl shadow-sm object-cover" />
           <div>
-            <h1 class="text-lg font-bold tracking-tight leading-none flex items-center gap-1.5">InkPath <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#b85d3b]/15 text-[#b85d3b]">v7</span></h1>
+            <h1 class="text-lg font-bold tracking-tight leading-none flex items-center gap-1.5">InkPath <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#b85d3b]/15 text-[#b85d3b]">v8</span></h1>
             <p id="sync-status" class="text-[11px] text-[#6c6458] mt-0.5">Local mode · Add Firebase anytime</p>
           </div>
         </div>
@@ -245,7 +246,7 @@
           <canvas id="export-canvas" class="max-h-[420px] w-auto max-w-full rounded-lg shadow-lg"></canvas>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button id="download-png-btn" type="button" class="sketch-btn inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#24211c] text-[#fcfaf4] text-sm font-bold hover:bg-[#b85d3b]"><i data-lucide="download" class="w-4 h-4"></i> Download PNG</button>
+          <button id="download-png-btn" type="button" class="sketch-btn inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#24211c] text-[#fcfaf4] text-sm font-bold hover:bg-[#b85d3b]"><i data-lucide="download" class="w-4 h-4"></i> <span id="download-btn-label">Download PNG</span></button>
           <button id="copy-caption-btn" type="button" class="sketch-btn inline-flex items-center justify-center gap-2 py-3 rounded-2xl border border-[#24211c]/25 bg-white text-[#24211c] text-sm font-bold hover:bg-[#f2ebdf]"><i data-lucide="copy" class="w-4 h-4"></i> Copy Caption</button>
         </div>
       </div>
@@ -308,7 +309,7 @@
 
   <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[70] bg-[#24211c] text-[#fcfaf4] text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg"></div>
 
-  <script src="./config.js?v=7"></script>
-  <script type="module" src="./app.js?v=7"></script>
+  <script src="./config.js?v=8"></script>
+  <script type="module" src="./app.js?v=8"></script>
 </body>
 </html>

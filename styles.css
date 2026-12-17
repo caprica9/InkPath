@@ -266,3 +266,107 @@ html, body {
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+
+/* =========================================================
+   v8: DESIGN OVERFLOW & SAME-DAY PATH CONNECTORS
+   ========================================================= */
+.theme-pencil,
+.theme-watercolor,
+.theme-charcoal,
+.theme-comic {
+  overflow: visible !important;
+}
+
+/* Overflowing corner accents per theme */
+.theme-pencil::after {
+  content: "✎";
+  position: absolute;
+  top: -10px;
+  right: 12px;
+  font-size: 16px;
+  color: #4a443b;
+  background: #fbf7ee;
+  border: 1.5px dashed rgba(68, 63, 55, 0.5);
+  border-radius: 999px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(12deg);
+  pointer-events: none;
+  z-index: 4;
+}
+.theme-comic::after {
+  content: "✦";
+  position: absolute;
+  top: -11px;
+  right: -9px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #111111;
+  background: #ffe169;
+  border: 2.5px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-10deg);
+  pointer-events: none;
+  z-index: 4;
+}
+.theme-charcoal::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: 22px;
+  right: 22px;
+  height: 6px;
+  background: linear-gradient(90deg, transparent, rgba(24,21,18,0.28), transparent);
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+/* Same-day grouped stack & path connector */
+.day-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.day-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 0 2px;
+}
+.path-connector {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin: -2px 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.path-connector svg {
+  width: 120px;
+  height: 44px;
+  overflow: visible;
+}
+.path-connector-label {
+  position: absolute;
+  right: 12px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #6c6458;
+  background: rgba(246, 241, 231, 0.92);
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px dashed rgba(36, 33, 28, 0.25);
+}

@@ -270,6 +270,34 @@ function renderCalendar() {
   document.getElementById('clear-date-filter').classList.toggle('hidden', !selectedDate);
 }
 
+function buildPathConnectorSVG(style, stepLabel) {
+  const strokeMap = {
+    pencil: '#4a443b',
+    watercolor: '#5c7c6c',
+    charcoal: '#1b1916',
+    comic: '#111111'
+  };
+  const dotMap = {
+    pencil: '#b85d3b',
+    watercolor: '#c48374',
+    charcoal: '#1b1916',
+    comic: '#ffe169'
+  };
+  const stroke = strokeMap[style] || '#4a443b';
+  const dot = dotMap[style] || '#b85d3b';
+  const dash = style === 'charcoal' ? 'none' : style === 'comic' ? '6 4' : '4 5';
+  const sw = style === 'comic' ? 3.5 : style === 'charcoal' ? 3 : 2.5;
+  return `
+    <div class="path-connector" aria-hidden="true">
+      <svg viewBox="0 0 120 44" fill="none">
+        <path d="M60 0 C 30 12, 90 30, 60 39" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="${dash}" stroke-linecap="round"/>
+        <circle cx="60" cy="3" r="4" fill="${dot}" stroke="${stroke}" stroke-width="1.5"/>
+        <path d="M53 33 L60 41 L67 33" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+      ${stepLabel ? `<span class="path-connector-label">${stepLabel}</span>` : ''}
+    </div>`;
+}
+
 function renderTimeline() {
   const feed = document.getElementById('timeline-feed');
   const list = getFilteredEntries();
@@ -277,7 +305,40 @@ function renderTimeline() {
     feed.innerHTML = `<div class="md:col-span-2 text-center py-12 bg-[#fcfaf4] rounded-2xl border border-dashed border-[#24211c]/25"><p class="text-sm font-bold">No sketch entries here yet</p><p class="text-xs text-[#6c6458] mt-1">Tap New Entry to sketch your day.</p></div>`;
     return;
   }
-  feed.innerHTML = list.map(e => buildEntryPageHTML(e, true)).join('');
+
+  // Group entries by date so same-day entries visibly connect into one InkPath
+  const groups = new Map();
+  list.forEach(e => {
+    if (!groups.has(e.date)) groups.set(e.date, []);
+    groups.get(e.date).push(e);
+  });
+
+  // Switch feed to single vertical reading column when days have multiple entries, else crisp 2-col grid
+  const hasMulti = [...groups.values()].some(g => g.length > 1);
+  feed.className = hasMulti ? 'max-w-xl mx-auto flex flex-col gap-7' : 'grid grid-cols-1 md:grid-cols-2 gap-6';
+
+  const html = [];
+  groups.forEach((dayEntries, dateIso) => {
+    const inner = dayEntries.map((entry, idx) => {
+      const card = buildEntryPageHTML(entry, true);
+      if (idx < dayEntries.length - 1) {
+        return card + buildPathConnectorSVG(entry.style, `same day · #${idx + 2}`);
+      }
+      return card;
+    }).join('');
+
+    html.push(`
+      <div class="day-group">
+        <div class="day-group-header">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#6c6458]">${formatDisplayDate(dateIso)}</span>
+          ${dayEntries.length > 1 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#b85d3b]/15 text-[#b85d3b]">● ${dayEntries.length} connected moments</span>` : ''}
+        </div>
+        ${inner}
+      </div>
+    `);
+  });
+
+  feed.innerHTML = html.join('');
   bindEntryButtons(feed);
 }
 
@@ -621,6 +682,10 @@ function syncExportScopeButtons() {
     b.classList.toggle('text-[#6c6458]', !on);
     b.classList.toggle('font-semibold', !on);
   });
+  const dlLabel = document.getElementById('download-btn-label');
+  if (dlLabel) {
+    dlLabel.textContent = exportScope === 'monthly' ? 'Download PDF Book' : 'Download PNG';
+  }
 }
 
 async function drawRecapCanvas(scope, fmt, anchorEntry) {
@@ -703,8 +768,25 @@ async function drawRecapCanvas(scope, fmt, anchorEntry) {
     ctx.fillText(val.slice(0, 11), x + 22, statY + 78);
   });
 
-  // 2x2 Sketch Highlight Grid
+  // Winding path connectors behind highlight cards
   const gridTop = statY + 138;
+  ctx.save();
+  ctx.strokeStyle = scope === 'weekly' ? '#b85d3b' : '#5c7c6c';
+  ctx.lineWidth = 6;
+  ctx.setLineDash([14, 12]);
+  ctx.beginPath();
+  ctx.moveTo(pad + 260, gridTop + 95);
+  ctx.bezierCurveTo(dims.w / 2, gridTop + 20, dims.w / 2, gridTop + 170, dims.w - pad - 260, gridTop + 95);
+  if (subset.length > 2) {
+    const stepH = fmt === 'story' ? 342 : fmt === 'card' ? 252 : 207;
+    ctx.bezierCurveTo(dims.w - pad - 120, gridTop + stepH, pad + 120, gridTop + stepH - 20, pad + 260, gridTop + stepH + 95);
+    if (subset.length > 3) {
+      ctx.bezierCurveTo(dims.w / 2, gridTop + stepH + 170, dims.w / 2, gridTop + stepH + 20, dims.w - pad - 260, gridTop + stepH + 95);
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+  // 2x2 Sketch Highlight Grid
   const gridW = dims.w - pad * 2 - 84;
   const cellW = (gridW - 22) / 2;
   const cellH = fmt === 'story' ? 320 : fmt === 'card' ? 230 : 185;
@@ -774,6 +856,209 @@ async function drawRecapCanvas(scope, fmt, anchorEntry) {
   ctx.fillStyle = '#6c6458';
   ctx.font = '600 22px Inter, sans-serif';
   ctx.fillText(`InkPath · ${scope === 'weekly' ? 'Weekly' : 'Monthly'} Sketchbook`, pad + 42, dims.h - pad - 34);
+}
+
+
+async function exportMonthlyPdfBook(anchorEntry) {
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    showToast('PDF engine loading — try again in a second.');
+    return;
+  }
+  showToast('Building your Monthly PDF Book...');
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const W = pdf.internal.pageSize.getWidth();
+  const H = pdf.internal.pageSize.getHeight();
+
+  const anchorDate = anchorEntry?.date || TODAY_ISO;
+  const ym = anchorDate.slice(0, 7);
+  let monthEntries = entries
+    .filter(e => (e.date || '').startsWith(ym))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!monthEntries.length) monthEntries = entries.slice().sort((a, b) => a.date.localeCompare(b.date));
+
+  const titleStr = monthLabel(ym);
+  const placesCount = new Set(monthEntries.map(e => e.location?.label).filter(Boolean)).size;
+  const topMood = topMoodOf(monthEntries);
+
+  // --- PAGE 1: DARK COVER ---
+  pdf.setFillColor(36, 33, 28);
+  pdf.rect(0, 0, W, H, 'F');
+  pdf.setDrawColor(217, 200, 169);
+  pdf.setLineWidth(2);
+  pdf.rect(36, 36, W - 72, H - 72);
+
+  pdf.setTextColor(217, 200, 169);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(12);
+  pdf.text('PERSONAL SKETCHBOOK', W / 2, 160, { align: 'center' });
+
+  pdf.setTextColor(252, 250, 244);
+  pdf.setFont('times', 'bold');
+  pdf.setFontSize(52);
+  pdf.text('InkPath', W / 2, 250, { align: 'center' });
+
+  pdf.setFontSize(26);
+  pdf.setTextColor(217, 200, 169);
+  pdf.text(titleStr, W / 2, 310, { align: 'center' });
+
+  // Drawn dotted path motif on cover
+  pdf.setDrawColor(184, 93, 59);
+  pdf.setLineWidth(3);
+  pdf.setLineDashPattern([6, 6], 0);
+  pdf.line(130, 380, W - 130, 380);
+  pdf.setLineDashPattern([], 0);
+  pdf.setFillColor(184, 93, 59);
+  pdf.circle(130, 380, 6, 'F');
+  pdf.circle(W - 130, 380, 6, 'F');
+
+  pdf.setTextColor(252, 250, 244);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(14);
+  pdf.text(`${monthEntries.length} ${monthEntries.length === 1 ? 'entry' : 'entries'}   ·   ${placesCount || 1} ${placesCount === 1 ? 'place' : 'places'}   ·   Top mood: ${topMood}`, W / 2, 460, { align: 'center' });
+
+  // --- PAGE 2: TABLE OF CONTENTS ---
+  pdf.addPage();
+  pdf.setFillColor(251, 247, 238);
+  pdf.rect(0, 0, W, H, 'F');
+  pdf.setDrawColor(74, 68, 59);
+  pdf.setLineWidth(1.5);
+  pdf.rect(32, 32, W - 64, H - 64);
+
+  pdf.setTextColor(36, 33, 28);
+  pdf.setFont('times', 'bold');
+  pdf.setFontSize(28);
+  pdf.text('Contents', 56, 86);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(11);
+  pdf.setTextColor(108, 100, 88);
+  pdf.text(`${titleStr} · Connected Journey Index`, 56, 108);
+
+  let ty = 148;
+  monthEntries.forEach((e, idx) => {
+    if (ty > H - 80) { pdf.addPage(); ty = 72; }
+    const sameAsPrev = idx > 0 && monthEntries[idx - 1].date === e.date;
+    pdf.setTextColor(184, 93, 59);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(10);
+    pdf.text(sameAsPrev ? '  ↳' : '●', 56, ty);
+    pdf.setTextColor(36, 33, 28);
+    pdf.setFont('helvetica', sameAsPrev ? 'normal' : 'bold');
+    pdf.setFontSize(11);
+    pdf.text(`${formatDisplayDate(e.date)} — ${e.title}`.slice(0, 62), 76, ty);
+    pdf.setTextColor(108, 100, 88);
+    pdf.text(`p. ${idx + 3}`, W - 56, ty, { align: 'right' });
+    ty += 24;
+  });
+
+  // --- PAGES 3+: INDIVIDUAL THEMED ENTRY PAGES ---
+  for (let i = 0; i < monthEntries.length; i++) {
+    const e = monthEntries[i];
+    const disp = getDisplayMedia(e);
+    const sameAsPrev = i > 0 && monthEntries[i - 1].date === e.date;
+    const sameAsNext = i < monthEntries.length - 1 && monthEntries[i + 1].date === e.date;
+
+    pdf.addPage();
+    // Theme page background
+    const bgMap = {
+      pencil: [251, 247, 238],
+      watercolor: [253, 250, 245],
+      charcoal: [224, 219, 208],
+      comic: [255, 253, 242]
+    };
+    const [r, g, b] = bgMap[e.style] || bgMap.pencil;
+    pdf.setFillColor(r, g, b);
+    pdf.rect(0, 0, W, H, 'F');
+
+    // Pencil ruled lines & red margin
+    if (e.style === 'pencil') {
+      pdf.setDrawColor(196, 86, 76);
+      pdf.setLineWidth(1);
+      pdf.line(68, 36, 68, H - 36);
+      pdf.setDrawColor(215, 224, 230);
+      for (let ly = 80; ly < H - 50; ly += 26) pdf.line(36, ly, W - 36, ly);
+    }
+
+    // Outer frame
+    pdf.setDrawColor(e.style === 'watercolor' ? 92 : 36, e.style === 'watercolor' ? 124 : 33, e.style === 'watercolor' ? 108 : 28);
+    pdf.setLineWidth(e.style === 'comic' ? 3 : 1.5);
+    pdf.rect(32, 32, W - 64, H - 64);
+
+    if (sameAsPrev) {
+      pdf.setTextColor(184, 93, 59);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(9);
+      pdf.text('↑ connected from previous entry (same day)', W / 2, 50, { align: 'center' });
+    }
+
+    // Date & Location header
+    pdf.setTextColor(108, 100, 88);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(10);
+    pdf.text(formatDisplayDate(e.date).toUpperCase(), 54, 74);
+    pdf.text((e.location?.label || '').slice(0, 38), W - 54, 74, { align: 'right' });
+
+    // Real photo / artwork
+    let textStartY = 104;
+    const imgObj = await loadImg(disp.heroSrc);
+    if (imgObj) {
+      const boxW = W - 108, boxH = 290;
+      const tmp = document.createElement('canvas');
+      const sc = Math.min(1, 900 / imgObj.width);
+      tmp.width = Math.max(1, Math.round(imgObj.width * sc));
+      tmp.height = Math.max(1, Math.round(imgObj.height * sc));
+      tmp.getContext('2d').drawImage(imgObj, 0, 0, tmp.width, tmp.height);
+      const dataUrl = tmp.toDataURL('image/jpeg', 0.8);
+      const ratio = tmp.height / tmp.width;
+      let drawW = boxW, drawH = boxW * ratio;
+      if (drawH > boxH) { drawH = boxH; drawW = boxH / ratio; }
+      const ix = (W - drawW) / 2;
+      pdf.setFillColor(255, 255, 255);
+      pdf.rect(ix - 5, 92, drawW + 10, drawH + 10, 'F');
+      pdf.addImage(dataUrl, 'JPEG', ix, 97, drawW, drawH);
+      pdf.setDrawColor(36, 33, 28);
+      pdf.setLineWidth(e.style === 'comic' ? 2.5 : 1);
+      pdf.rect(ix - 5, 92, drawW + 10, drawH + 10);
+      textStartY = 92 + drawH + 44;
+    }
+
+    // Title
+    pdf.setTextColor(28, 25, 22);
+    pdf.setFont('times', 'bold');
+    pdf.setFontSize(22);
+    const titleLines = pdf.splitTextToSize(e.title || 'Daily Entry', W - 116);
+    pdf.text(titleLines, 58, textStartY);
+    textStartY += titleLines.length * 26 + 8;
+
+    // Body text
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(12);
+    pdf.setTextColor(40, 36, 30);
+    const bodyLines = pdf.splitTextToSize(e.text || '', W - 116);
+    pdf.text(bodyLines.slice(0, 22), 58, textStartY);
+
+    // Same-day continuation arrow at bottom
+    if (sameAsNext) {
+      pdf.setDrawColor(184, 93, 59);
+      pdf.setLineWidth(2);
+      pdf.setLineDashPattern([4, 4], 0);
+      pdf.line(W / 2, H - 88, W / 2, H - 62);
+      pdf.setLineDashPattern([], 0);
+      pdf.setTextColor(184, 93, 59);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(9);
+      pdf.text('continues next page (same day) ↓', W / 2, H - 50, { align: 'center' });
+    }
+
+    pdf.setTextColor(108, 100, 88);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(9);
+    pdf.text(`InkPath · ${STYLE_META[e.style]?.short || 'Sketch'} · ${e.mood || 'Daily'}`, 54, H - 44);
+    pdf.text(`Page ${i + 3}`, W - 54, H - 44, { align: 'right' });
+  }
+
+  pdf.save(`inkpath-${ym}-book.pdf`);
+  showToast('Monthly PDF Book downloaded!');
 }
 
 function renderActiveExport() {
@@ -940,7 +1225,12 @@ document.querySelectorAll('.export-fmt-btn').forEach(btn => {
   });
 });
 
-document.getElementById('download-png-btn').addEventListener('click', () => {
+document.getElementById('download-png-btn').addEventListener('click', async () => {
+  if (exportScope === 'monthly') {
+    const entry = entries.find(e => e.id === activeEntryId) || entries[0];
+    await exportMonthlyPdfBook(entry);
+    return;
+  }
   const canvas = document.getElementById('export-canvas');
   const entry = entries.find(e => e.id === activeEntryId);
   const slug = (entry?.title || 'inkpath-entry').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32);
@@ -1351,7 +1641,7 @@ document.getElementById('pin-unlock-bypass').addEventListener('click', () => doc
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=7').then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=8').then(reg => reg.update()).catch(() => {});
 }
 
 renderAll();
