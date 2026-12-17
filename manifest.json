@@ -1,0 +1,13 @@
+{
+  "name": "InkPath — Sketch Diary",
+  "short_name": "InkPath",
+  "description": "Personal illustrated sketch diary with voice notes, real photos/video, maps, and social-ready PNG exports.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f1e7",
+  "theme_color": "#24211c",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

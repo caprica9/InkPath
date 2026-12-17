@@ -1,0 +1,143 @@
+:root {
+  --bg: #f6f1e7;
+  --paper: #fcfaf4;
+  --ink: #24211c;
+  --muted: #6c6458;
+  --line: rgba(36, 33, 28, 0.14);
+  --accent: #b85d3b;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100%;
+}
+
+.app-shell {
+  max-width: 980px;
+  margin: 0 auto;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding-bottom: 96px;
+}
+
+/* 4 Sketch Paper Themes */
+.theme-pencil {
+  background-color: #fbf7ee;
+  background-image: radial-gradient(rgba(55, 50, 42, 0.18) 1px, transparent 1px);
+  background-size: 18px 18px;
+  border: 2px solid #443f37;
+  box-shadow: 3px 4px 0 rgba(48, 43, 36, 0.16);
+  font-family: 'Caveat', cursive;
+  color: #2b2722;
+}
+.theme-pencil .entry-body { font-family: 'Caveat', cursive; font-size: 1.28rem; line-height: 1.48; }
+.theme-pencil .stamp-pill { background: rgba(68, 63, 55, 0.08); border: 1.5px dashed rgba(68, 63, 55, 0.45); color: #3f3930; }
+
+.theme-watercolor {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(235, 198, 138, 0.24), transparent 44%),
+    radial-gradient(circle at 88% 82%, rgba(132, 173, 157, 0.22), transparent 46%),
+    radial-gradient(circle at 75% 15%, rgba(217, 160, 146, 0.16), transparent 42%),
+    #fdfaf5;
+  border: 1.5px solid rgba(74, 86, 78, 0.35);
+  box-shadow: 0 10px 28px rgba(82, 92, 74, 0.12);
+  font-family: 'Newsreader', Georgia, serif;
+  color: #2b322c;
+}
+.theme-watercolor .entry-body { font-family: 'Newsreader', Georgia, serif; font-size: 1.03rem; line-height: 1.65; }
+.theme-watercolor .stamp-pill { background: rgba(112, 148, 128, 0.14); border: 1px solid rgba(92, 124, 108, 0.35); color: #365244; }
+
+.theme-charcoal {
+  background: linear-gradient(135deg, rgba(255,255,255,0.22), transparent 40%, rgba(0,0,0,0.06)), #e5e1d8;
+  border: 2.5px solid #22201d;
+  box-shadow: 0 12px 26px rgba(24, 22, 19, 0.18), inset 0 0 28px rgba(34, 32, 29, 0.08);
+  font-family: 'Newsreader', Georgia, serif;
+  color: #181614;
+}
+.theme-charcoal .entry-body { font-family: 'Newsreader', Georgia, serif; font-size: 1.02rem; line-height: 1.62; }
+.theme-charcoal .stamp-pill { background: #22201d; border: 1px solid #22201d; color: #f3efe7; }
+
+.theme-comic {
+  background-color: #ffffff;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.12) 1px, transparent 1px);
+  background-size: 9px 9px;
+  border: 3px solid #111111;
+  box-shadow: 5px 5px 0 #111111;
+  font-family: 'Comic Neue', 'Inter', sans-serif;
+  color: #111111;
+}
+.theme-comic .entry-body { font-family: 'Comic Neue', 'Inter', sans-serif; font-size: 1.02rem; line-height: 1.55; }
+.theme-comic .stamp-pill { background: #ffe169; border: 2px solid #111111; color: #111111; font-weight: 700; box-shadow: 2px 2px 0 #111111; }
+
+/* Real photos & videos framed inside sketch borders */
+.media-frame { position: relative; background: #fff; padding: 8px 8px 26px 8px; border-radius: 3px; }
+.media-frame-pencil { border: 1.5px solid #443f37; box-shadow: 2px 3px 0 rgba(44,40,34,0.18); transform: rotate(-0.8deg); }
+.media-frame-pencil::before {
+  content: ""; position: absolute; top: -9px; left: 50%; width: 56px; height: 16px;
+  transform: translateX(-50%) rotate(2deg);
+  background: rgba(226, 206, 162, 0.72); border: 1px dashed rgba(90, 74, 48, 0.28);
+}
+.media-frame-watercolor { border: 1px solid rgba(92, 108, 96, 0.35); box-shadow: 0 6px 18px rgba(72, 86, 74, 0.14); background: #fefcf7; transform: rotate(0.5deg); }
+.media-frame-charcoal { border: 2px solid #1f1d1a; background: #f5f2eb; box-shadow: 4px 5px 0 rgba(25,23,20,0.22); transform: rotate(-0.4deg); }
+.media-frame-comic { border: 3px solid #111111; background: #fff; padding: 6px; box-shadow: 4px 4px 0 #111111; transform: rotate(0deg); }
+
+.sketch-btn { transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease; }
+.sketch-btn:active { transform: scale(0.97); }
+
+/* Bottom Dock */
+.bottom-dock {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 520px;
+  background: rgba(252, 250, 244, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(36, 33, 28, 0.18);
+  box-shadow: 0 12px 32px rgba(36, 33, 28, 0.16);
+  border-radius: 24px;
+  z-index: 40;
+  padding: 6px 8px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+
+.nav-item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; padding: 8px 4px; border-radius: 16px; color: var(--muted);
+  font-size: 11px; font-weight: 600; cursor: pointer; border: none; background: transparent;
+}
+.nav-item.active { color: var(--ink); background: rgba(36, 33, 28, 0.08); }
+.nav-item.create-btn { background: var(--ink); color: #fcfaf4; border-radius: 18px; padding: 9px 6px; box-shadow: 0 4px 12px rgba(36, 33, 28, 0.28); }
+.nav-item.create-btn:hover { background: #b85d3b; }
+
+/* Map */
+#diary-map { height: 460px; width: 100%; border-radius: 18px; border: 2px solid #2b2722; box-shadow: 4px 5px 0 rgba(36,33,28,0.14); overflow: hidden; z-index: 1; }
+.leaflet-tile-pane { filter: sepia(0.28) contrast(1.04) brightness(0.99); }
+.ink-pin {
+  width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  border: 2.5px solid #1e1b18; display: flex; align-items: center; justify-content: center;
+  box-shadow: 2px 3px 0 rgba(0,0,0,0.22);
+}
+.ink-pin > span { transform: rotate(45deg); font-size: 13px; font-weight: 700; }
+
+@keyframes pageTurnIn { from { opacity: 0; transform: translateX(18px) rotate(0.4deg); } to { opacity: 1; transform: translateX(0) rotate(0deg); } }
+.page-turn-anim { animation: pageTurnIn 0.26s ease-out; }
+
+@keyframes recPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(1.18); } }
+.rec-dot { animation: recPulse 1s infinite ease-in-out; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

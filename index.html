@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#24211c" />
+  <title>InkPath — Sketch Diary</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-[#f6f1e7]/90 border-b border-[#24211c]/10 px-4 py-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <img src="./icon-192.png" alt="InkPath" class="w-9 h-9 rounded-xl shadow-sm object-cover" />
+          <div>
+            <h1 class="text-lg font-bold tracking-tight leading-none flex items-center gap-1.5">InkPath <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#b85d3b]/15 text-[#b85d3b]">v5</span></h1>
+            <p id="sync-status" class="text-[11px] text-[#6c6458] mt-0.5">Local mode · Add Firebase anytime</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="entry-count-badge" class="hidden sm:inline text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#24211c]/8 text-[#24211c]">0 entries</span>
+          <button id="auth-btn" type="button" class="hidden sketch-btn inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-xl border border-[#24211c]/15 bg-[#fcfaf4] hover:bg-[#ede5d6]">
+            <i data-lucide="user" class="w-3.5 h-3.5"></i>
+            <span id="auth-btn-label">Sign in</span>
+          </button>
+          <button id="lock-demo-btn" type="button" class="sketch-btn inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-xl border border-[#24211c]/15 bg-[#fcfaf4] hover:bg-[#ede5d6]" title="Lock diary with PIN">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Lock</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 px-4 pt-4">
+      <!-- TIMELINE & CALENDAR -->
+      <section id="view-timeline" class="space-y-4">
+        <div class="bg-[#fcfaf4] border border-[#24211c]/15 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 id="calendar-month-title" class="text-sm font-bold text-[#24211c]">December 2026</h2>
+              <p id="filter-status-text" class="text-[11px] text-[#6c6458]">Showing all entries · Tap an inked day to filter</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="clear-date-filter" type="button" class="hidden text-[11px] font-semibold text-[#b85d3b] hover:underline">Show all</button>
+              <button id="open-recap-btn" type="button" class="sketch-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#24211c]/20 bg-white text-[11px] font-semibold text-[#24211c] hover:bg-[#efe7d8]">
+                <i data-lucide="sparkles" class="w-3 h-3 text-[#b85d3b]"></i> Recap
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-[#6c6458] uppercase tracking-wider mb-1.5">
+            <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+          </div>
+          <div id="calendar-grid" class="grid grid-cols-7 gap-1 text-center"></div>
+        </div>
+
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button data-style-filter="all" class="style-filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border border-[#24211c] bg-[#24211c] text-[#fcfaf4]">All Styles</button>
+          <button data-style-filter="pencil" class="style-filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border border-[#24211c]/20 bg-[#fcfaf4] text-[#24211c]">✏️ Pencil</button>
+          <button data-style-filter="watercolor" class="style-filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border border-[#24211c]/20 bg-[#fcfaf4] text-[#24211c]">🎨 Watercolor</button>
+          <button data-style-filter="charcoal" class="style-filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border border-[#24211c]/20 bg-[#fcfaf4] text-[#24211c]">🖤 Charcoal</button>
+          <button data-style-filter="comic" class="style-filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border border-[#24211c]/20 bg-[#fcfaf4] text-[#24211c]">💥 Comic</button>
+        </div>
+
+        <div id="timeline-feed" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- FLIP-THROUGH NOTEBOOK -->
+      <section id="view-notebook" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold">InkPath Book</h2>
+            <p class="text-xs text-[#6c6458]">Cover, contents, chapters & numbered pages</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="prev-page-btn" type="button" class="sketch-btn w-9 h-9 rounded-xl border border-[#24211c]/20 bg-[#fcfaf4] flex items-center justify-center hover:bg-[#ede5d6]">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span id="page-indicator" class="text-xs font-semibold min-w-[54px] text-center">1 / 1</span>
+            <button id="next-page-btn" type="button" class="sketch-btn w-9 h-9 rounded-xl border border-[#24211c]/20 bg-[#fcfaf4] flex items-center justify-center hover:bg-[#ede5d6]">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div id="notebook-page-container" class="max-w-2xl mx-auto"></div>
+      </section>
+
+      <!-- MAP -->
+      <section id="view-map" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold">Sketch Atlas</h2>
+            <p class="text-xs text-[#6c6458]">Tap any inked pin to open that entry</p>
+          </div>
+          <button id="map-fit-btn" type="button" class="sketch-btn text-xs font-semibold px-3 py-1.5 rounded-xl border border-[#24211c]/20 bg-[#fcfaf4] hover:bg-[#ede5d6]">Fit all pins</button>
+        </div>
+        <div id="diary-map"></div>
+        <div id="map-entry-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1"></div>
+      </section>
+    </main>
+
+    <nav class="bottom-dock" aria-label="Main Navigation">
+      <button type="button" class="nav-item active" data-tab="timeline"><i data-lucide="calendar-days" class="w-4 h-4"></i><span>Timeline</span></button>
+      <button type="button" class="nav-item" data-tab="notebook"><i data-lucide="book-open" class="w-4 h-4"></i><span>Notebook</span></button>
+      <button type="button" class="nav-item" data-tab="map"><i data-lucide="map-pin" class="w-4 h-4"></i><span>Map</span></button>
+      <button type="button" class="nav-item create-btn" id="open-composer-btn"><i data-lucide="plus" class="w-4 h-4"></i><span>New Entry</span></button>
+    </nav>
+  </div>
+
+  <!-- ENTRY DETAIL MODAL -->
+  <div id="entry-modal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+    <div class="max-w-2xl mx-auto my-2">
+      <div class="flex items-center justify-between mb-2">
+        <button id="close-entry-modal" type="button" class="sketch-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#fcfaf4] text-xs font-semibold text-[#24211c] shadow">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="delete-entry-btn" type="button" class="sketch-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#fcfaf4] text-xs font-semibold text-red-700 shadow">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete
+          </button>
+          <button id="open-share-from-modal" type="button" class="sketch-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#b85d3b] text-xs font-semibold text-white shadow">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Download / Share
+          </button>
+        </div>
+      </div>
+      <div id="entry-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- NEW ENTRY COMPOSER -->
+  <div id="composer-modal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+    <div class="max-w-xl mx-auto bg-[#fcfaf4] border-2 border-[#24211c] rounded-3xl shadow-2xl overflow-hidden my-2">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[#24211c]/12">
+        <div>
+          <h2 class="text-base font-bold">New Sketch Entry</h2>
+          <p class="text-[11px] text-[#6c6458]">Voice or text + real photos, video & location</p>
+        </div>
+        <button id="close-composer-btn" type="button" class="w-8 h-8 rounded-full hover:bg-[#24211c]/10 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="composer-form" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="input-title" type="text" placeholder="Short title (optional — AI can pick one)" class="sm:col-span-2 w-full rounded-xl border border-[#24211c]/20 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#24211c]" />
+          <input id="input-date" type="date" class="w-full rounded-xl border border-[#24211c]/20 bg-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#24211c]" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="input-note" class="text-xs font-semibold text-[#24211c]">Your note</label>
+            <div class="inline-flex rounded-lg border border-[#24211c]/15 bg-[#efe8db] p-0.5 text-[11px] font-semibold">
+              <button type="button" id="mode-verbatim" class="px-2.5 py-1 rounded-md bg-white text-[#24211c] shadow-sm">Verbatim</button>
+              <button type="button" id="mode-polish" class="px-2.5 py-1 rounded-md text-[#6c6458]">Polish ✨</button>
+            </div>
+          </div>
+          <textarea id="input-note" rows="4" required placeholder="Type what happened today, or record a voice note below..." class="w-full rounded-xl border border-[#24211c]/20 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#24211c] resize-none"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="record-voice-btn" class="sketch-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#24211c]/20 bg-white text-xs font-semibold hover:bg-[#f2ebdf]">
+            <span id="rec-indicator" class="w-2.5 h-2.5 rounded-full bg-[#b85d3b]"></span>
+            <span id="record-voice-label">Record voice note</span>
+          </button>
+          <span id="voice-status" class="text-[11px] text-[#6c6458]"></span>
+        </div>
+        <div id="voice-preview-box" class="hidden rounded-xl border border-dashed border-[#24211c]/25 bg-[#f7f2e8] p-2.5 flex items-center gap-3">
+          <i data-lucide="mic" class="w-4 h-4 text-[#b85d3b] shrink-0"></i>
+          <audio id="composer-audio-preview" controls class="w-full h-8"></audio>
+          <button type="button" id="remove-voice-btn" class="text-xs font-semibold text-[#6c6458] hover:text-red-700">Clear</button>
+        </div>
+
+        <div>
+          <span class="block text-xs font-semibold text-[#24211c] mb-2">Sketch Style</span>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" data-pick-style="pencil" class="style-pick-btn rounded-xl border-2 border-[#24211c] bg-[#fbf7ee] p-2.5 text-left transition"><div class="text-base">✏️</div><div class="text-xs font-bold mt-1">Pencil</div><div class="text-[10px] text-[#6c6458]">Dot-grid</div></button>
+            <button type="button" data-pick-style="watercolor" class="style-pick-btn rounded-xl border border-[#24211c]/20 bg-[#fdfaf5] p-2.5 text-left transition"><div class="text-base">🎨</div><div class="text-xs font-bold mt-1">Watercolor</div><div class="text-[10px] text-[#6c6458]">Ink & wash</div></button>
+            <button type="button" data-pick-style="charcoal" class="style-pick-btn rounded-xl border border-[#24211c]/20 bg-[#e5e1d8] p-2.5 text-left transition"><div class="text-base">🖤</div><div class="text-xs font-bold mt-1">Charcoal</div><div class="text-[10px] text-[#6c6458]">Bold shade</div></button>
+            <button type="button" data-pick-style="comic" class="style-pick-btn rounded-xl border border-[#24211c]/20 bg-white p-2.5 text-left transition"><div class="text-base">💥</div><div class="text-xs font-bold mt-1">Comic</div><div class="text-[10px] text-[#6c6458]">Halftone</div></button>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-xs font-semibold text-[#24211c] mb-1.5">Add real photo or video (kept real inside sketch frames)</span>
+          <label class="flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#24211c]/30 bg-white px-4 py-3 text-xs font-semibold text-[#24211c] cursor-pointer hover:bg-[#f7f2e8]">
+            <i data-lucide="image-plus" class="w-4 h-4"></i>
+            <span>Choose photo or video</span>
+            <input id="input-media" type="file" accept="image/*,video/*" multiple class="hidden" />
+          </label>
+          <div id="composer-media-preview" class="grid grid-cols-3 gap-2 mt-2"></div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-[#24211c]">Location</span>
+            <button type="button" id="gps-btn" class="text-[11px] font-semibold text-[#b85d3b] hover:underline inline-flex items-center gap-1"><i data-lucide="crosshair" class="w-3 h-3"></i> Use current GPS</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select id="input-location-preset" class="rounded-xl border border-[#24211c]/20 bg-white px-3 py-2 text-xs focus:outline-none focus:border-[#24211c]">
+              <option value="13.0601,77.5176,Jalahalli West, Bengaluru">Jalahalli West, Bengaluru</option>
+              <option value="12.9747,77.5930,Cubbon Park, Bengaluru">Cubbon Park, Bengaluru</option>
+              <option value="13.0519,77.5416,Jalahalli Turf, Bengaluru">Jalahalli Turf, Bengaluru</option>
+              <option value="9.9680,76.2440,Fort Kochi Beach, Kerala">Fort Kochi Beach, Kerala</option>
+            </select>
+            <input id="input-location-label" type="text" placeholder="Or type place name" class="rounded-xl border border-[#24211c]/20 bg-white px-3 py-2 text-xs focus:outline-none focus:border-[#24211c]" />
+          </div>
+        </div>
+
+        <button id="submit-entry-btn" type="submit" class="sketch-btn w-full py-3 rounded-2xl bg-[#24211c] text-[#fcfaf4] text-sm font-bold hover:bg-[#b85d3b] shadow-md">Sketch This Entry</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SOCIAL MEDIA EXPORT MODAL -->
+  <div id="share-modal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+    <div class="max-w-xl mx-auto bg-[#fcfaf4] border-2 border-[#24211c] rounded-3xl shadow-2xl overflow-hidden my-2">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[#24211c]/12">
+        <div>
+          <h2 class="text-base font-bold">Export for Social Media</h2>
+          <p class="text-[11px] text-[#6c6458]">Download a crisp PNG ready for Stories or posts</p>
+        </div>
+        <button id="close-share-modal" type="button" class="w-8 h-8 rounded-full hover:bg-[#24211c]/10 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-3 gap-1.5 rounded-xl bg-[#efe7d8] p-1 border border-[#24211c]/10">
+          <button type="button" data-export-scope="daily" class="export-scope-btn py-1.5 rounded-lg text-xs font-bold bg-white text-[#24211c] shadow-sm">Daily</button>
+          <button type="button" data-export-scope="weekly" class="export-scope-btn py-1.5 rounded-lg text-xs font-semibold text-[#6c6458]">Weekly</button>
+          <button type="button" data-export-scope="monthly" class="export-scope-btn py-1.5 rounded-lg text-xs font-semibold text-[#6c6458]">Monthly</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-export-fmt="story" class="export-fmt-btn rounded-xl border-2 border-[#24211c] bg-[#24211c] text-[#fcfaf4] py-2 px-2 text-center"><div class="text-xs font-bold">Story 9:16</div><div class="text-[10px] opacity-80">IG / Reels / WA</div></button>
+          <button type="button" data-export-fmt="card" class="export-fmt-btn rounded-xl border border-[#24211c]/20 bg-white text-[#24211c] py-2 px-2 text-center"><div class="text-xs font-bold">Portrait 4:5</div><div class="text-[10px] text-[#6c6458]">IG Feed</div></button>
+          <button type="button" data-export-fmt="square" class="export-fmt-btn rounded-xl border border-[#24211c]/20 bg-white text-[#24211c] py-2 px-2 text-center"><div class="text-xs font-bold">Square 1:1</div><div class="text-[10px] text-[#6c6458]">Post / Grid</div></button>
+        </div>
+        <div class="flex justify-center bg-[#eae2d3] rounded-2xl p-4 border border-[#24211c]/10">
+          <canvas id="export-canvas" class="max-h-[420px] w-auto max-w-full rounded-lg shadow-lg"></canvas>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="download-png-btn" type="button" class="sketch-btn inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#24211c] text-[#fcfaf4] text-sm font-bold hover:bg-[#b85d3b]"><i data-lucide="download" class="w-4 h-4"></i> Download PNG</button>
+          <button id="copy-caption-btn" type="button" class="sketch-btn inline-flex items-center justify-center gap-2 py-3 rounded-2xl border border-[#24211c]/25 bg-white text-[#24211c] text-sm font-bold hover:bg-[#f2ebdf]"><i data-lucide="copy" class="w-4 h-4"></i> Copy Caption</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN LOCK OVERLAY -->
+  <div id="lock-overlay" class="hidden fixed inset-0 z-[60] bg-[#f6f1e7] flex items-center justify-center p-6">
+    <div class="max-w-xs w-full text-center space-y-5">
+      <img src="./icon-192.png" alt="InkPath" class="w-16 h-16 mx-auto rounded-2xl shadow-lg object-cover" />
+      <div>
+        <h2 class="text-xl font-bold">InkPath is locked</h2>
+        <p class="text-xs text-[#6c6458] mt-1">Enter your 4-digit PIN</p>
+      </div>
+      <div id="pin-dots" class="flex justify-center gap-3">
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-[#24211c]"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-[#24211c]"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-[#24211c]"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-[#24211c]"></span>
+      </div>
+      <div class="grid grid-cols-3 gap-2.5">
+        <button type="button" data-pin="1" class="pin-key py-3.5 rounded-2xl bg-white border border-[#24211c]/15 text-lg font-bold">1</button>
+        <button type="button" data-pin="2" class="pin-key py-3.5 rounded-2xl bg-white border border-[#24211c]/15 text-lg font-bold">2</button>
+        <button type="button" data-pin="3" class="pin-key py-3.5 rounded-2xl bg-white border border-[#24211c]/15 text-lg font-bold">3</button>
+        <button type="button" data-pin="4" class="pin-key py-3.5 rounded-2xl bg-white border border-[#24211c]/15 text-lg font-bold">4</button>
+        <button type="button" data-pin="5" class="pin-key py-3.5 rounded-2xl bg-white border border-[#24211c]/15 text-lg font-bold">5</button>
+        <button type="button" data-pin="6" class="pin-key py-3.5 rounded-2xl bg-white border border-[#24211c]/15 text-lg font-bold">6</button>
+        <button type="button" data-pin="7" class="pin-key py-3.5 rounded-2xl bg-white border border-[#24211c]/15 text-lg font-bold">7</button>
+        <button type="button" data-pin="8" class="pin-key py-3.5 rounded-2xl bg-white border border-[#24211c]/15 text-lg font-bold">8</button>
+        <button type="button" data-pin="9" class="pin-key py-3.5 rounded-2xl bg-white border border-[#24211c]/15 text-lg font-bold">9</button>
+        <button type="button" id="pin-clear" class="py-3.5 rounded-2xl bg-transparent text-xs font-semibold text-[#6c6458]">Clear</button>
+        <button type="button" data-pin="0" class="pin-key py-3.5 rounded-2xl bg-white border border-[#24211c]/15 text-lg font-bold">0</button>
+        <button type="button" id="pin-unlock-bypass" class="py-3.5 rounded-2xl bg-transparent text-xs font-semibold text-[#b85d3b]">Close</button>
+      </div>
+      <p id="pin-error" class="text-xs text-red-700 h-4"></p>
+    </div>
+  </div>
+
+  
+  <!-- PIN SETTINGS MODAL -->
+  <div id="pin-settings-modal" class="hidden fixed inset-0 z-[55] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-xs w-full bg-[#fcfaf4] border-2 border-[#24211c] rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">App PIN Lock</h3>
+        <button id="close-pin-settings" type="button" class="w-8 h-8 rounded-full hover:bg-[#24211c]/10 flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-2">
+        <label for="new-pin-input" class="block text-xs font-semibold text-[#24211c]">Set or change 4-digit PIN</label>
+        <input id="new-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="Enter 4 digits (e.g. 2468)" class="w-full rounded-xl border border-[#24211c]/25 bg-white px-3.5 py-2.5 text-center text-lg font-bold tracking-[0.4em] focus:outline-none focus:border-[#24211c]" />
+        <p id="pin-save-hint" class="text-[11px] text-[#6c6458]">Default PIN is 1234 until you set your own.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="save-pin-btn" type="button" class="sketch-btn py-2.5 rounded-xl bg-[#24211c] text-[#fcfaf4] text-xs font-bold hover:bg-[#b85d3b]">Save PIN</button>
+        <button id="lock-now-btn" type="button" class="sketch-btn py-2.5 rounded-xl border border-[#24211c]/25 bg-white text-[#24211c] text-xs font-bold hover:bg-[#ede5d6]">Lock Now</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[70] bg-[#24211c] text-[#fcfaf4] text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script src="./config.js?v=5"></script>
+  <script type="module" src="./app.js?v=5"></script>
+</body>
+</html>
