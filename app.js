@@ -189,13 +189,13 @@ function buildEntryPageHTML(entry, compact = false) {
           <i data-lucide="external-link" class="w-2.5 h-2.5 opacity-60"></i>
         </a>
       </div>
-      <div class="rounded-xl overflow-hidden border border-black/15 bg-white">
+      <div class="entry-hero-wrap rounded-xl overflow-hidden border border-black/15 bg-white">
         <img src="${disp.heroSrc}" alt="${escapeHtml(entry.title)}" class="w-full h-auto object-cover aspect-[4/3]" />
       </div>
       <div>
         <div class="flex items-start justify-between gap-2">
-          <h3 class="${compact ? 'text-xl' : 'text-2xl sm:text-3xl'} font-bold leading-tight">${escapeHtml(entry.title)}</h3>
-          <span class="shrink-0 text-[10px] font-sans font-semibold px-2 py-0.5 rounded-md bg-black/8">${escapeHtml(entry.mood || 'Daily')}</span>
+          <h3 class="entry-title ${compact ? 'text-xl' : 'text-2xl sm:text-3xl'} font-bold leading-tight">${escapeHtml(entry.title)}</h3>
+          <span class="mood-badge shrink-0 text-[10px] font-sans font-semibold px-2 py-0.5 rounded-md bg-black/8">${escapeHtml(entry.mood || 'Daily')}</span>
         </div>
         <p class="entry-body mt-2">${escapeHtml(entry.text)}</p>
       </div>
@@ -532,11 +532,32 @@ async function drawExportCanvas(entry, fmt) {
   ctx.fillStyle = meta.bg; ctx.fillRect(0, 0, dims.w, dims.h);
 
   if (entry.style === 'pencil') {
-    ctx.fillStyle = 'rgba(55,50,42,0.16)';
-    for (let y = 32; y < dims.h; y += 34) for (let x = 32; x < dims.w; x += 34) { ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(66, 98, 128, 0.16)'; ctx.lineWidth = 2;
+    for (let y = 120; y < dims.h - 40; y += 46) { ctx.beginPath(); ctx.moveTo(96, y); ctx.lineTo(dims.w - 60, y); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(196, 86, 76, 0.42)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(118, 54); ctx.lineTo(118, dims.h - 54); ctx.stroke();
+    ctx.fillStyle = '#d3c7b1';
+    for (let y = 110; y < dims.h - 90; y += 64) { ctx.beginPath(); ctx.arc(82, y, 11, 0, Math.PI * 2); ctx.fill(); }
+  } else if (entry.style === 'watercolor') {
+    const blooms = [
+      [140, 180, 340, 'rgba(232, 184, 118, 0.30)'],
+      [dims.w - 140, 240, 360, 'rgba(124, 168, 148, 0.28)'],
+      [180, dims.h - 220, 380, 'rgba(212, 148, 138, 0.24)'],
+      [dims.w - 160, dims.h - 180, 360, 'rgba(138, 168, 204, 0.22)']
+    ];
+    blooms.forEach(([bx, by, br, col]) => {
+      const g = ctx.createRadialGradient(bx, by, 20, bx, by, br);
+      g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (entry.style === 'charcoal') {
+    const vig = ctx.createRadialGradient(dims.w/2, dims.h/2, dims.w*0.28, dims.w/2, dims.h/2, dims.h*0.72);
+    vig.addColorStop(0, 'rgba(255,255,255,0.22)');
+    vig.addColorStop(1, 'rgba(24,21,18,0.22)');
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, dims.w, dims.h);
   } else if (entry.style === 'comic') {
-    ctx.fillStyle = 'rgba(17,17,17,0.10)';
-    for (let y = 16; y < dims.h; y += 18) for (let x = 16; x < dims.w; x += 18) { ctx.beginPath(); ctx.arc(x, y, 1.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = 'rgba(17,17,17,0.14)';
+    for (let y = 16; y < dims.h; y += 18) for (let x = 16; x < dims.w; x += 18) { ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill(); }
   }
 
   const pad = 54;
@@ -1330,7 +1351,7 @@ document.getElementById('pin-unlock-bypass').addEventListener('click', () => doc
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=6').then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=7').then(reg => reg.update()).catch(() => {});
 }
 
 renderAll();

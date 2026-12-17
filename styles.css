@@ -29,54 +29,179 @@ html, body {
   padding-bottom: 96px;
 }
 
-/* 4 Sketch Paper Themes */
+/* THEME 1: PENCIL NOTEBOOK (spiral edge, margin line, ruled lines, masking tape) */
 .theme-pencil {
+  position: relative;
   background-color: #fbf7ee;
-  background-image: radial-gradient(rgba(55, 50, 42, 0.18) 1px, transparent 1px);
-  background-size: 18px 18px;
-  border: 2px solid #443f37;
-  box-shadow: 3px 4px 0 rgba(48, 43, 36, 0.16);
+  background-image:
+    linear-gradient(90deg, transparent 28px, rgba(196, 86, 76, 0.34) 28px, rgba(196, 86, 76, 0.34) 29.5px, transparent 29.5px),
+    repeating-linear-gradient(180deg, transparent 0px, transparent 29px, rgba(66, 98, 128, 0.13) 29px, rgba(66, 98, 128, 0.13) 30px),
+    radial-gradient(rgba(55, 50, 42, 0.14) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 30px, 18px 18px;
+  border: 2px solid #4a443b;
+  box-shadow: 4px 5px 0 rgba(55, 49, 40, 0.18), inset 10px 0 18px rgba(74, 68, 59, 0.06);
   font-family: 'Caveat', cursive;
   color: #2b2722;
+  padding-left: 2.35rem !important;
 }
-.theme-pencil .entry-body { font-family: 'Caveat', cursive; font-size: 1.28rem; line-height: 1.48; }
-.theme-pencil .stamp-pill { background: rgba(68, 63, 55, 0.08); border: 1.5px dashed rgba(68, 63, 55, 0.45); color: #3f3930; }
+.theme-pencil::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 9px;
+  width: 11px;
+  background-image: radial-gradient(circle, #d6ccb8 0%, #cfc3ac 52%, rgba(68,63,55,0.45) 58%, transparent 64%);
+  background-size: 11px 28px;
+  background-repeat: repeat-y;
+  pointer-events: none;
+}
+.theme-pencil .entry-hero-wrap {
+  position: relative;
+  border: 1.5px solid #4a443b !important;
+  padding: 5px;
+  background: #fffdf8 !important;
+  box-shadow: 2px 3px 0 rgba(48, 43, 36, 0.15);
+  transform: rotate(-0.6deg);
+}
+.theme-pencil .entry-hero-wrap::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 68px;
+  height: 18px;
+  transform: translateX(-50%) rotate(1.5deg);
+  background: rgba(230, 208, 160, 0.78);
+  border: 1px dashed rgba(94, 78, 48, 0.35);
+  z-index: 3;
+  pointer-events: none;
+}
+.theme-pencil .entry-title {
+  text-decoration: underline wavy rgba(74, 68, 59, 0.35);
+  text-underline-offset: 4px;
+}
+.theme-pencil .entry-body { font-family: 'Caveat', cursive; font-size: 1.32rem; line-height: 1.48; }
+.theme-pencil .stamp-pill { background: rgba(238, 228, 204, 0.75); border: 1.5px dashed rgba(68, 63, 55, 0.55); color: #3f3930; font-weight: 600; }
+.theme-pencil .mood-badge { background: rgba(74, 68, 59, 0.1) !important; border: 1px dashed rgba(74, 68, 59, 0.45); color: #3c362e; transform: rotate(2deg); }
 
+/* THEME 2: INK & WATERCOLOR (pigment washes, double ink border, sage accent, botanical flourish) */
 .theme-watercolor {
+  position: relative;
   background:
-    radial-gradient(circle at 12% 18%, rgba(235, 198, 138, 0.24), transparent 44%),
-    radial-gradient(circle at 88% 82%, rgba(132, 173, 157, 0.22), transparent 46%),
-    radial-gradient(circle at 75% 15%, rgba(217, 160, 146, 0.16), transparent 42%),
+    radial-gradient(ellipse at 6% 10%, rgba(232, 184, 118, 0.36), transparent 44%),
+    radial-gradient(ellipse at 95% 18%, rgba(124, 168, 148, 0.32), transparent 42%),
+    radial-gradient(ellipse at 14% 92%, rgba(212, 148, 138, 0.28), transparent 46%),
+    radial-gradient(ellipse at 86% 88%, rgba(138, 168, 204, 0.26), transparent 44%),
     #fdfaf5;
-  border: 1.5px solid rgba(74, 86, 78, 0.35);
-  box-shadow: 0 10px 28px rgba(82, 92, 74, 0.12);
+  border: 1.5px solid rgba(74, 96, 84, 0.45);
+  box-shadow: 0 12px 30px rgba(72, 92, 78, 0.14), inset 0 0 0 5px rgba(255, 252, 245, 0.7), inset 0 0 0 6.5px rgba(92, 124, 108, 0.22);
   font-family: 'Newsreader', Georgia, serif;
-  color: #2b322c;
+  color: #253028;
 }
-.theme-watercolor .entry-body { font-family: 'Newsreader', Georgia, serif; font-size: 1.03rem; line-height: 1.65; }
-.theme-watercolor .stamp-pill { background: rgba(112, 148, 128, 0.14); border: 1px solid rgba(92, 124, 108, 0.35); color: #365244; }
+.theme-watercolor::after {
+  content: "❦";
+  position: absolute;
+  bottom: 10px;
+  right: 14px;
+  font-size: 16px;
+  color: rgba(74, 108, 92, 0.32);
+  pointer-events: none;
+}
+.theme-watercolor .entry-hero-wrap {
+  border: 1px solid rgba(82, 112, 96, 0.35) !important;
+  padding: 6px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.95), rgba(242, 247, 242, 0.9)) !important;
+  box-shadow: 0 8px 22px rgba(72, 96, 82, 0.16);
+  border-radius: 16px !important;
+}
+.theme-watercolor .entry-title { color: #21382c; font-style: italic; }
+.theme-watercolor .entry-body {
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 1.03rem;
+  line-height: 1.68;
+  border-left: 3px solid rgba(112, 148, 128, 0.45);
+  padding-left: 12px;
+}
+.theme-watercolor .stamp-pill { background: linear-gradient(90deg, rgba(132, 173, 157, 0.25), rgba(235, 198, 138, 0.25)); border: 1px solid rgba(82, 118, 98, 0.4); color: #2b4a3a; font-weight: 600; }
+.theme-watercolor .mood-badge { background: rgba(184, 93, 59, 0.14) !important; color: #7a3822; border-radius: 999px !important; padding: 3px 10px !important; border: 1px solid rgba(184, 93, 59, 0.28); }
 
+/* THEME 3: CHARCOAL (dramatic shaded gallery paper, smudged vignette, matte frame, inverted stamps) */
 .theme-charcoal {
-  background: linear-gradient(135deg, rgba(255,255,255,0.22), transparent 40%, rgba(0,0,0,0.06)), #e5e1d8;
-  border: 2.5px solid #22201d;
-  box-shadow: 0 12px 26px rgba(24, 22, 19, 0.18), inset 0 0 28px rgba(34, 32, 29, 0.08);
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0.28) 25%, rgba(28, 25, 22, 0.16) 100%),
+    repeating-linear-gradient(45deg, rgba(0,0,0,0.018) 0px, rgba(0,0,0,0.018) 2px, transparent 2px, transparent 5px),
+    #dcd7cc;
+  border: 3px solid #1b1916;
+  box-shadow: 0 14px 30px rgba(20, 18, 16, 0.26), inset 0 0 36px rgba(20, 18, 15, 0.16);
   font-family: 'Newsreader', Georgia, serif;
-  color: #181614;
+  color: #161412;
 }
-.theme-charcoal .entry-body { font-family: 'Newsreader', Georgia, serif; font-size: 1.02rem; line-height: 1.62; }
-.theme-charcoal .stamp-pill { background: #22201d; border: 1px solid #22201d; color: #f3efe7; }
+.theme-charcoal .entry-hero-wrap {
+  border: 3px solid #1b1916 !important;
+  padding: 10px;
+  background: #f4f1ea !important;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.22), 5px 6px 0 rgba(22, 20, 18, 0.28);
+  border-radius: 4px !important;
+}
+.theme-charcoal .entry-title {
+  letter-spacing: -0.02em;
+  border-bottom: 2.5px solid #1b1916;
+  padding-bottom: 6px;
+}
+.theme-charcoal .entry-body {
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 1.03rem;
+  line-height: 1.66;
+  background: rgba(255, 253, 248, 0.42);
+  padding: 10px 12px;
+  border-left: 4px solid #1b1916;
+}
+.theme-charcoal .stamp-pill { background: #1b1916; border: 1.5px solid #1b1916; color: #f5f1e8; font-weight: 600; letter-spacing: 0.02em; }
+.theme-charcoal .mood-badge { background: #1b1916 !important; color: #f5f1e8 !important; letter-spacing: 0.08em; text-transform: uppercase; border-radius: 2px !important; }
 
+/* THEME 4: COMIC PANEL (halftone dots, thick ink gutters, yellow caption box, speech-bubble note) */
 .theme-comic {
-  background-color: #ffffff;
-  background-image: radial-gradient(rgba(17, 17, 17, 0.12) 1px, transparent 1px);
-  background-size: 9px 9px;
-  border: 3px solid #111111;
-  box-shadow: 5px 5px 0 #111111;
+  position: relative;
+  background-color: #fffdf2;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.16) 1.3px, transparent 1.3px);
+  background-size: 10px 10px;
+  border: 3.5px solid #111111;
+  box-shadow: 6px 6px 0 #111111;
   font-family: 'Comic Neue', 'Inter', sans-serif;
   color: #111111;
 }
-.theme-comic .entry-body { font-family: 'Comic Neue', 'Inter', sans-serif; font-size: 1.02rem; line-height: 1.55; }
-.theme-comic .stamp-pill { background: #ffe169; border: 2px solid #111111; color: #111111; font-weight: 700; box-shadow: 2px 2px 0 #111111; }
+.theme-comic .entry-hero-wrap {
+  border: 3.5px solid #111111 !important;
+  padding: 4px;
+  background: #ffffff !important;
+  box-shadow: 4px 4px 0 #111111;
+  border-radius: 6px !important;
+}
+.theme-comic .entry-title {
+  display: inline-block;
+  background: #ffe169;
+  border: 2.5px solid #111111;
+  box-shadow: 3px 3px 0 #111111;
+  padding: 3px 10px;
+  transform: rotate(-1deg);
+  font-weight: 700;
+}
+.theme-comic .entry-body {
+  position: relative;
+  font-family: 'Comic Neue', 'Inter', sans-serif;
+  font-size: 1.03rem;
+  line-height: 1.55;
+  font-weight: 700;
+  background: #ffffff;
+  border: 2.5px solid #111111;
+  border-radius: 14px;
+  padding: 10px 13px;
+  box-shadow: 3px 3px 0 #111111;
+}
+.theme-comic .stamp-pill { background: #ffe169; border: 2.5px solid #111111; color: #111111; font-weight: 700; box-shadow: 2px 2px 0 #111111; }
+.theme-comic .mood-badge { background: #ff6b57 !important; color: #ffffff !important; border: 2px solid #111111; box-shadow: 2px 2px 0 #111111; font-weight: 800; text-transform: uppercase; transform: rotate(3deg); }
 
 /* Real photos & videos framed inside sketch borders */
 .media-frame { position: relative; background: #fff; padding: 8px 8px 26px 8px; border-radius: 3px; }
@@ -84,10 +209,10 @@ html, body {
 .media-frame-pencil::before {
   content: ""; position: absolute; top: -9px; left: 50%; width: 56px; height: 16px;
   transform: translateX(-50%) rotate(2deg);
-  background: rgba(226, 206, 162, 0.72); border: 1px dashed rgba(90, 74, 48, 0.28);
+  background: rgba(226, 206, 162, 0.78); border: 1px dashed rgba(90, 74, 48, 0.35);
 }
-.media-frame-watercolor { border: 1px solid rgba(92, 108, 96, 0.35); box-shadow: 0 6px 18px rgba(72, 86, 74, 0.14); background: #fefcf7; transform: rotate(0.5deg); }
-.media-frame-charcoal { border: 2px solid #1f1d1a; background: #f5f2eb; box-shadow: 4px 5px 0 rgba(25,23,20,0.22); transform: rotate(-0.4deg); }
+.media-frame-watercolor { border: 1px solid rgba(92, 108, 96, 0.35); box-shadow: 0 6px 18px rgba(72, 86, 74, 0.16); background: #fefcf7; transform: rotate(0.5deg); }
+.media-frame-charcoal { border: 2.5px solid #1f1d1a; background: #f5f2eb; box-shadow: 4px 5px 0 rgba(25,23,20,0.28); transform: rotate(-0.4deg); }
 .media-frame-comic { border: 3px solid #111111; background: #fff; padding: 6px; box-shadow: 4px 4px 0 #111111; transform: rotate(0deg); }
 
 .sketch-btn { transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease; }
