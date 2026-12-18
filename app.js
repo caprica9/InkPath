@@ -61,6 +61,8 @@ let audioChunks = [];
 let isRecording = false;
 let leafletMap = null;
 let leafletMarkers = [];
+let pickerMap = null;
+let pickerMarker = null;
 let pinBuffer = '';
 
 // Optional Firebase Handles
@@ -148,7 +150,7 @@ function renderMediaStrip(entry, compact) {
             ? `<video src="${m.src}" controls playsinline class="w-full ${compact ? 'max-h-36' : 'max-h-64'} object-cover rounded-[2px] bg-black"></video>`
             : `<img src="${m.src}" alt="Attached memory" class="w-full ${compact ? 'max-h-36' : 'max-h-64'} object-cover rounded-[2px]" />`
           }
-          <figcaption class="text-[10px] text-[#5e564a] mt-1.5 text-center font-sans tracking-wide">${m.type === 'video' ? 'Real video clip' : 'Real photo'}</figcaption>
+          <figcaption class="text-[11px] font-semibold text-[#3f3930] mt-1.5 text-center font-sans tracking-wide truncate px-1">${escapeHtml(m.caption || (m.type === 'video' ? 'Video clip' : ''))}</figcaption>
         </figure>
       `).join('')}
     </div>`;
@@ -160,17 +162,19 @@ function getDisplayMedia(entry) {
   const meta = STYLE_META[entry.style] || STYLE_META.pencil;
   const mediaList = entry.media || [];
   const isDefaultArt = !entry.art || DEFAULT_ARTS.has(entry.art) || /assets\/(pencil|watercolor|charcoal|comic)\.jpg/i.test(entry.art);
-  const firstPhoto = mediaList.find(m => m.type === 'photo');
-  if (isDefaultArt && firstPhoto) {
+  const coverPhoto = mediaList.find(m => m.type === 'photo' && m.isCover) || mediaList.find(m => m.type === 'photo');
+  if (isDefaultArt && coverPhoto) {
     return {
-      heroSrc: firstPhoto.src,
+      heroSrc: coverPhoto.src,
+      heroCaption: coverPhoto.caption || '',
       heroIsRealPhoto: true,
-      restMedia: mediaList.filter(m => m !== firstPhoto)
+      restMedia: mediaList.filter(m => m !== coverPhoto)
     };
   }
   return {
     heroSrc: entry.art || meta.art,
-    heroIsRealPhoto: false,
+    heroCaption: entry.coverCaption || '',
+    heroIsRealPhoto: Boolean(!isDefaultArt && entry.art && entry.art.startsWith('data:image/')),
     restMedia: mediaList
   };
 }
@@ -189,9 +193,10 @@ function buildEntryPageHTML(entry, compact = false) {
           <i data-lucide="external-link" class="w-2.5 h-2.5 opacity-60"></i>
         </a>
       </div>
-      <div class="entry-hero-wrap rounded-xl overflow-hidden border border-black/15 bg-white">
-        <img src="${disp.heroSrc}" alt="${escapeHtml(entry.title)}" class="w-full h-auto object-cover aspect-[4/3]" />
-      </div>
+      <figure class="entry-hero-wrap rounded-xl overflow-hidden border border-black/15 bg-white m-0">
+        <img src="${disp.heroSrc}" alt="${escapeHtml(disp.heroCaption || entry.title)}" class="w-full h-auto object-cover aspect-[4/3]" />
+        ${disp.heroCaption ? `<figcaption class="text-[11px] font-semibold text-center py-1.5 px-2 bg-white/95 text-[#3f3930] font-sans border-t border-black/10 truncate">${escapeHtml(disp.heroCaption)}</figcaption>` : ''}
+      </figure>
       <div>
         <div class="flex items-start justify-between gap-2">
           <h3 class="entry-title ${compact ? 'text-xl' : 'text-2xl sm:text-3xl'} font-bold leading-tight">${escapeHtml(entry.title)}</h3>
@@ -1019,7 +1024,15 @@ async function exportMonthlyPdfBook(anchorEntry) {
       pdf.setDrawColor(36, 33, 28);
       pdf.setLineWidth(e.style === 'comic' ? 2.5 : 1);
       pdf.rect(ix - 5, 92, drawW + 10, drawH + 10);
-      textStartY = 92 + drawH + 44;
+      if (disp.heroCaption) {
+        pdf.setFont('helvetica', 'italic');
+        pdf.setFontSize(10);
+        pdf.setTextColor(92, 84, 72);
+        pdf.text(disp.heroCaption.slice(0, 70), W / 2, 92 + drawH + 22, { align: 'center' });
+        textStartY = 92 + drawH + 54;
+      } else {
+        textStartY = 92 + drawH + 44;
+      }
     }
 
     // Title
@@ -1276,16 +1289,41 @@ function setTextMode(mode) {
   }
 }
 
+function ensureCoverSelected() {
+  const photos = composerMedia.filter(m => m.type === 'photo');
+  if (photos.length && !photos.some(p => p.isCover)) {
+    photos[0].isCover = true;
+  }
+}
+
 function renderComposerMediaPreview() {
+  ensureCoverSelected();
   const preview = document.getElementById('composer-media-preview');
   preview.innerHTML = composerMedia.map((m, idx) => `
-    <div class="relative rounded-xl overflow-hidden border border-[#24211c]/20 bg-white">
-      ${m.type === 'video' ? `<video src="${m.src}" class="w-full h-20 object-cover"></video>` : `<img src="${m.src}" class="w-full h-20 object-cover" />`}
-      <button type="button" data-rm-media="${idx}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white text-[10px] font-bold">×</button>
+    <div class="relative rounded-xl overflow-hidden border ${m.isCover ? 'border-2 border-[#b85d3b] ring-1 ring-[#b85d3b]/30' : 'border-[#24211c]/20'} bg-white flex flex-col">
+      <div class="relative">
+        ${m.type === 'video' ? `<video src="${m.src}" class="w-full h-24 object-cover"></video>` : `<img src="${m.src}" class="w-full h-24 object-cover" />`}
+        ${m.type === 'photo' ? `
+          <button type="button" data-set-cover="${idx}" class="absolute bottom-1 left-1 px-2 py-0.5 rounded-full text-[10px] font-bold shadow ${m.isCover ? 'bg-[#b85d3b] text-white' : 'bg-white/90 text-[#24211c] hover:bg-white'}">
+            ${m.isCover ? '★ Cover' : '☆ Set Cover'}
+          </button>` : ''}
+        <button type="button" data-rm-media="${idx}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-bold" title="Remove">×</button>
+      </div>
+      <input type="text" data-cap-media="${idx}" value="${escapeHtml(m.caption || '')}" placeholder="Photo title (optional)" class="w-full px-2 py-1.5 text-[11px] border-t border-[#24211c]/10 bg-[#fcfaf4] focus:outline-none focus:bg-white" />
     </div>`).join('');
+
   preview.querySelectorAll('[data-rm-media]').forEach(btn => btn.addEventListener('click', () => {
     composerMedia.splice(Number(btn.dataset.rmMedia), 1);
     renderComposerMediaPreview();
+  }));
+  preview.querySelectorAll('[data-set-cover]').forEach(btn => btn.addEventListener('click', () => {
+    const targetIdx = Number(btn.dataset.setCover);
+    composerMedia.forEach((item, i) => { item.isCover = (i === targetIdx); });
+    renderComposerMediaPreview();
+  }));
+  preview.querySelectorAll('[data-cap-media]').forEach(inp => inp.addEventListener('input', () => {
+    const i = Number(inp.dataset.capMedia);
+    if (composerMedia[i]) composerMedia[i].caption = inp.value;
   }));
 }
 
@@ -1306,6 +1344,7 @@ function resetComposerState() {
   renderComposerMediaPreview();
   document.getElementById('voice-preview-box').classList.add('hidden');
   document.getElementById('voice-status').textContent = '';
+  const cmw = document.getElementById('composer-map-wrap'); if (cmw) cmw.classList.add('hidden');
 }
 
 function openEditModal(id) {
@@ -1328,15 +1367,15 @@ function openEditModal(id) {
   setStyleSelection(entry.style || 'pencil');
   setTextMode(entry.textMode || 'verbatim');
 
-  // Show existing photos/videos (including real photo promoted to entry.art) so user can keep, add, or remove
+  // Show existing photos/videos (including cover photo & captions) so user can rename, re-pick cover, add, or remove
   const disp = getDisplayMedia(entry);
   composerMedia = [];
   if (disp.heroIsRealPhoto && disp.heroSrc) {
-    composerMedia.push({ type: 'photo', src: disp.heroSrc, file: null });
+    composerMedia.push({ type: 'photo', src: disp.heroSrc, caption: disp.heroCaption || '', isCover: true, file: null });
     existingArtOnEdit = null;
   }
   (disp.restMedia || []).forEach(m => {
-    composerMedia.push({ type: m.type || 'photo', src: m.src, file: null });
+    composerMedia.push({ type: m.type || 'photo', src: m.src, caption: m.caption || '', isCover: Boolean(m.isCover), file: null });
   });
   renderComposerMediaPreview();
 
@@ -1394,7 +1433,13 @@ document.querySelectorAll('.style-pick-btn').forEach(btn => {
 
 document.getElementById('input-media').addEventListener('change', e => {
   Array.from(e.target.files || []).forEach(file => {
-    composerMedia.push({ type: file.type.startsWith('video/') ? 'video' : 'photo', src: URL.createObjectURL(file), file });
+    composerMedia.push({
+      type: file.type.startsWith('video/') ? 'video' : 'photo',
+      src: URL.createObjectURL(file),
+      caption: '',
+      isCover: false,
+      file
+    });
   });
   renderComposerMediaPreview();
   e.target.value = '';
@@ -1525,23 +1570,39 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
     aiArt = (await compressImageToDataUrl(aiArt, 820, 0.72)) || aiArt;
   }
 
+  // Adaptive compression keeps multi-photo entries safely under Firestore's 1MB limit so photos never silently disappear!
+  const photoCount = composerMedia.filter(m => m.type === 'photo').length;
+  const maxW = photoCount >= 5 ? 520 : photoCount >= 3 ? 640 : 800;
+  const qual = photoCount >= 5 ? 0.54 : photoCount >= 3 ? 0.62 : 0.72;
+
   const uploadedMedia = [];
   for (let i = 0; i < composerMedia.length; i++) {
     const m = composerMedia[i];
     let finalSrc = m.src;
-    if (m.type === 'photo' && m.file) {
-      finalSrc = (await compressImageToDataUrl(m.file, 800, 0.70)) || m.src;
+    if (m.type === 'photo') {
+      if (m.file) {
+        finalSrc = (await compressImageToDataUrl(m.file, maxW, qual)) || m.src;
+      } else if (m.src && m.src.startsWith('data:image/') && photoCount >= 3) {
+        finalSrc = (await compressImageToDataUrl(m.src, maxW, qual)) || m.src;
+      }
     }
-    uploadedMedia.push({ type: m.type, src: finalSrc });
+    uploadedMedia.push({
+      type: m.type,
+      src: finalSrc,
+      caption: (m.caption || '').trim(),
+      isCover: Boolean(m.isCover)
+    });
   }
 
   let finalAudioUrl = composerAudioUrl;
 
-  const firstPhoto = uploadedMedia.find(m => m.type === 'photo');
+  const selectedCover = uploadedMedia.find(m => m.type === 'photo' && m.isCover) || uploadedMedia.find(m => m.type === 'photo');
   const hasRealExistingArt = isEditing && existingArtOnEdit && !DEFAULT_ARTS.has(existingArtOnEdit) && !/assets\/(pencil|watercolor|charcoal|comic)\.jpg/i.test(existingArtOnEdit);
-  const heroArt = (firstPhoto && !gotFreshAiArt && !hasRealExistingArt) ? firstPhoto.src : aiArt;
-  const remainingMedia = (firstPhoto && !gotFreshAiArt && !hasRealExistingArt)
-    ? uploadedMedia.filter(m => m !== firstPhoto)
+  const usePhotoAsHero = Boolean(selectedCover && !gotFreshAiArt && !hasRealExistingArt);
+  const heroArt = usePhotoAsHero ? selectedCover.src : aiArt;
+  const coverCaption = usePhotoAsHero ? (selectedCover.caption || '') : '';
+  const remainingMedia = usePhotoAsHero
+    ? uploadedMedia.filter(m => m !== selectedCover)
     : uploadedMedia;
 
   const newEntry = {
@@ -1554,6 +1615,7 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
     mood: aiMood,
     location,
     art: heroArt,
+    coverCaption,
     media: remainingMedia,
     audioUrl: finalAudioUrl || null
   };
@@ -1568,11 +1630,24 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
   saveLocalEntries();
   if (fbDb && fbUser && fbMods) {
     try {
-      const cloudEntry = {
+      let cloudEntry = {
         ...newEntry,
         media: (newEntry.media || []).filter(m => m.src && !m.src.startsWith('blob:')),
         audioUrl: (newEntry.audioUrl && !newEntry.audioUrl.startsWith('blob:')) ? newEntry.audioUrl : null
       };
+      // If multi-photo doc is still near Firestore's 1MB cap, gently re-compress images instead of dropping photos
+      if (JSON.stringify(cloudEntry).length > 880000) {
+        if (cloudEntry.art && cloudEntry.art.startsWith('data:image/')) {
+          cloudEntry.art = (await compressImageToDataUrl(cloudEntry.art, 480, 0.48)) || cloudEntry.art;
+        }
+        const squeezed = [];
+        for (const m of cloudEntry.media) {
+          if (m.type === 'photo' && m.src.startsWith('data:image/')) {
+            squeezed.push({ ...m, src: (await compressImageToDataUrl(m.src, 460, 0.46)) || m.src });
+          } else squeezed.push(m);
+        }
+        cloudEntry.media = squeezed;
+      }
       await fbMods.fsMod.setDoc(fbMods.fsMod.doc(fbDb, 'diaries', fbUser.uid, 'entries', entryId), cloudEntry);
     } catch (_) {
       showToast('Saved locally (photo too large for free sync).');
@@ -1641,7 +1716,7 @@ document.getElementById('pin-unlock-bypass').addEventListener('click', () => doc
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=8').then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=9').then(reg => reg.update()).catch(() => {});
 }
 
 renderAll();
@@ -1660,5 +1735,59 @@ if (openRecapBtn) {
   openRecapBtn.addEventListener('click', () => {
     if (!entries.length) return showToast('Add an entry first.');
     openShareModal(entries[0].id, 'weekly');
+  });
+}
+
+
+function updatePickerUi(lat, lng, labelText) {
+  const hint = document.getElementById('picker-coords-hint');
+  const link = document.getElementById('picker-gmaps-link');
+  if (hint) hint.textContent = labelText || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+  if (link) link.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat + ',' + lng)}`;
+}
+
+async function applyPickedCoords(lat, lng) {
+  composerCustomCoords = { lat, lng };
+  updatePickerUi(lat, lng, 'Finding place name...');
+  const placeName = await reverseGeocodePlace(lat, lng);
+  document.getElementById('input-location-label').value = placeName;
+  updatePickerUi(lat, lng, `Pinned: ${placeName}`);
+}
+
+function initOrRefreshPickerMap() {
+  const wrap = document.getElementById('composer-map-wrap');
+  if (!wrap || wrap.classList.contains('hidden')) return;
+  const presetVal = document.getElementById('input-location-preset').value.split(',');
+  const lat = composerCustomCoords ? composerCustomCoords.lat : Number(presetVal[0]) || 13.0601;
+  const lng = composerCustomCoords ? composerCustomCoords.lng : Number(presetVal[1]) || 77.5176;
+
+  if (!pickerMap) {
+    pickerMap = L.map('composer-map', { zoomControl: true }).setView([lat, lng], 14);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18, attribution: 'Tiles © Esri'
+    }).addTo(pickerMap);
+    pickerMarker = L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
+    pickerMarker.on('dragend', () => {
+      const p = pickerMarker.getLatLng();
+      applyPickedCoords(p.lat, p.lng);
+    });
+    pickerMap.on('click', ev => {
+      pickerMarker.setLatLng(ev.latlng);
+      applyPickedCoords(ev.latlng.lat, ev.latlng.lng);
+    });
+  } else {
+    pickerMap.setView([lat, lng], 14);
+    pickerMarker.setLatLng([lat, lng]);
+  }
+  updatePickerUi(lat, lng, document.getElementById('input-location-label').value || `${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+  setTimeout(() => pickerMap.invalidateSize(), 120);
+}
+
+const togglePickerBtn = document.getElementById('toggle-picker-map-btn');
+if (togglePickerBtn) {
+  togglePickerBtn.addEventListener('click', () => {
+    const wrap = document.getElementById('composer-map-wrap');
+    wrap.classList.toggle('hidden');
+    if (!wrap.classList.contains('hidden')) initOrRefreshPickerMap();
   });
 }

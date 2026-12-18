@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
 </head>
 <body>
   <div class="app-shell">
@@ -25,7 +25,7 @@
         <div class="flex items-center gap-2.5">
           <img src="./icon-192.png" alt="InkPath" class="w-9 h-9 rounded-xl shadow-sm object-cover" />
           <div>
-            <h1 class="text-lg font-bold tracking-tight leading-none flex items-center gap-1.5">InkPath <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#b85d3b]/15 text-[#b85d3b]">v8</span></h1>
+            <h1 class="text-lg font-bold tracking-tight leading-none flex items-center gap-1.5">InkPath <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#b85d3b]/15 text-[#b85d3b]">v9</span></h1>
             <p id="sync-status" class="text-[11px] text-[#6c6458] mt-0.5">Local mode · Add Firebase anytime</p>
           </div>
         </div>
@@ -197,13 +197,23 @@
             <span>Choose photo or video</span>
             <input id="input-media" type="file" accept="image/*,video/*" multiple class="hidden" />
           </label>
-          <div id="composer-media-preview" class="grid grid-cols-3 gap-2 mt-2"></div>
+          <div id="composer-media-preview" class="grid grid-cols-2 gap-2.5 mt-2"></div>
         </div>
 
         <div class="space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
             <span class="text-xs font-semibold text-[#24211c]">Location</span>
-            <button type="button" id="gps-btn" class="text-[11px] font-semibold text-[#b85d3b] hover:underline inline-flex items-center gap-1"><i data-lucide="crosshair" class="w-3 h-3"></i> Use current GPS</button>
+            <div class="flex items-center gap-3">
+              <button type="button" id="toggle-picker-map-btn" class="text-[11px] font-semibold text-[#24211c] hover:underline inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3 text-[#b85d3b]"></i> Pick on Map</button>
+              <button type="button" id="gps-btn" class="text-[11px] font-semibold text-[#b85d3b] hover:underline inline-flex items-center gap-1"><i data-lucide="crosshair" class="w-3 h-3"></i> Use GPS</button>
+            </div>
+          </div>
+          <div id="composer-map-wrap" class="hidden space-y-1.5">
+            <div id="composer-map" style="height:220px;width:100%;border-radius:14px;border:1.5px solid #24211c;overflow:hidden;"></div>
+            <div class="flex items-center justify-between text-[10px] text-[#6c6458]">
+              <span id="picker-coords-hint">Tap map or drag pin to set exact spot</span>
+              <a id="picker-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#b85d3b] hover:underline">Open in Google Maps ↗</a>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <select id="input-location-preset" class="rounded-xl border border-[#24211c]/20 bg-white px-3 py-2 text-xs focus:outline-none focus:border-[#24211c]">
@@ -309,7 +319,7 @@
 
   <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[70] bg-[#24211c] text-[#fcfaf4] text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg"></div>
 
-  <script src="./config.js?v=8"></script>
-  <script type="module" src="./app.js?v=8"></script>
+  <script src="./config.js?v=9"></script>
+  <script type="module" src="./app.js?v=9"></script>
 </body>
 </html>
