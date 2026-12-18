@@ -419,20 +419,92 @@ function renderNotebook() {
 
   let inner = '';
   if (page.type === 'cover') {
-    inner = `
-      <div class="rounded-3xl bg-[#24211c] text-[#fcfaf4] border-2 border-[#161411] shadow-2xl p-8 sm:p-12 text-center space-y-5 relative overflow-hidden">
-        <div class="absolute inset-3 rounded-2xl border border-[#fcfaf4]/18 pointer-events-none"></div>
-        <img src="./icon-192.png" alt="InkPath" class="w-20 h-20 mx-auto rounded-2xl shadow-lg object-cover border border-white/15" />
-        <div>
-          <p class="text-[11px] uppercase tracking-[0.26em] text-[#d9c8a9] font-semibold">Personal Sketchbook</p>
-          <h3 class="text-4xl sm:text-5xl font-bold tracking-tight mt-2" style="font-family:Newsreader,Georgia,serif">InkPath</h3>
-          <p class="text-sm text-[#fcfaf4]/70 mt-2">${page.totalEntries} ${page.totalEntries === 1 ? 'entry' : 'entries'} across ${page.monthCount} ${page.monthCount === 1 ? 'chapter' : 'chapters'}</p>
-        </div>
-        <div class="flex flex-wrap justify-center gap-2 pt-2">
-          <button type="button" data-jump-page="1" class="sketch-btn px-5 py-2.5 rounded-xl bg-[#b85d3b] text-white text-xs font-bold shadow">Table of Contents →</button>
-          <button type="button" data-open-recap="monthly" class="sketch-btn px-4 py-2.5 rounded-xl bg-white/10 text-[#fcfaf4] border border-white/20 text-xs font-semibold">Monthly Poster</button>
-        </div>
+    const coverTheme = localStorage.getItem('inkpath_cover_theme') || 'linen';
+    const latestYM = (entries[0]?.date || TODAY_ISO).slice(0, 7);
+    const shortMonth = (() => {
+      const [y, m] = latestYM.split('-');
+      return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+    })();
+    const statsText = `${page.totalEntries} ${page.totalEntries === 1 ? 'entry' : 'entries'} across ${page.monthCount} ${page.monthCount === 1 ? 'chapter' : 'chapters'}`;
+    const themeBar = `
+      <div class="cover-theme-bar">
+        <button type="button" data-cover-theme="linen" class="cover-theme-pill ${coverTheme === 'linen' ? 'active' : ''}">Linen</button>
+        <button type="button" data-cover-theme="forest" class="cover-theme-pill ${coverTheme === 'forest' ? 'active' : ''}">Forest</button>
+        <button type="button" data-cover-theme="kraft" class="cover-theme-pill ${coverTheme === 'kraft' ? 'active' : ''}">Kraft</button>
       </div>`;
+    let bookHTML = '';
+    if (coverTheme === 'forest') {
+      bookHTML = `
+        <div class="cover-shell cover-forest">
+          <div class="cover-spine">
+            <div class="cover-rib" style="top:18%"></div>
+            <div class="cover-rib" style="top:42%"></div>
+            <div class="cover-rib" style="top:66%"></div>
+          </div>
+          <div class="relative z-10 text-center">
+            <span class="inline-block border border-[#d9c496]/45 text-[#d9c496] text-[9px] tracking-[0.24em] uppercase px-2.5 py-1 rounded-full font-bold">Personal Sketchbook</span>
+            <div class="mt-5"><img src="./icon-192.png" alt="InkPath" class="w-14 h-14 mx-auto rounded-2xl border border-[#d9c496]/40 object-cover" /></div>
+            <h3 class="text-5xl font-semibold text-[#f2e1bc] tracking-tight mt-4" style="font-family:Newsreader,Georgia,serif">InkPath</h3>
+            <p class="text-[15px] italic text-[#f2e1bc]/75 mt-1" style="font-family:Newsreader,Georgia,serif">Notes, places &amp; little detours</p>
+          </div>
+          <div class="cover-belly relative z-10">
+            <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5c5449] mb-3">${page.totalEntries} ${page.totalEntries === 1 ? 'Entry' : 'Entries'} · ${page.monthCount} ${page.monthCount === 1 ? 'Chapter' : 'Chapters'} · ${shortMonth}</p>
+            <div class="flex flex-wrap justify-center gap-2">
+              <button type="button" data-jump-page="1" class="sketch-btn px-4 py-2.5 rounded-xl bg-[#b85d3b] text-white text-xs font-bold">Table of Contents →</button>
+              <button type="button" data-open-recap="monthly" class="sketch-btn px-4 py-2.5 rounded-xl border border-[#24211c] bg-transparent text-[#24211c] text-xs font-bold">Monthly Poster</button>
+            </div>
+          </div>
+        </div>`;
+    } else if (coverTheme === 'kraft') {
+      bookHTML = `
+        <div class="cover-shell cover-kraft">
+          <div class="cover-spine"></div>
+          <div class="relative z-10 flex items-center justify-between">
+            <span class="cover-stamp">Archive · Vol. 01</span>
+            <span class="text-[11px] font-bold opacity-75">${shortMonth}</span>
+          </div>
+          <div class="cover-label-card relative z-10">
+            <div class="cover-tape"></div>
+            <img src="./icon-192.png" alt="InkPath" class="w-12 h-12 mx-auto rounded-xl object-cover" />
+            <h3 class="text-4xl font-bold mt-2.5" style="font-family:Newsreader,Georgia,serif">InkPath</h3>
+            <p class="text-xl text-[#b85d3b] mt-0.5" style="font-family:Caveat,cursive">${statsText}</p>
+            <svg class="w-40 h-5 mx-auto mt-3" viewBox="0 0 160 22" fill="none">
+              <path d="M6 12 Q 44 2, 80 12 T 154 10" stroke="#b85d3b" stroke-width="2" stroke-dasharray="4 4"/>
+              <circle cx="6" cy="12" r="3.5" fill="#b85d3b"/>
+              <circle cx="154" cy="10" r="3.5" fill="#24211c"/>
+            </svg>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2 relative z-10">
+            <button type="button" data-jump-page="1" class="sketch-btn px-4 py-2.5 rounded-xl bg-[#24211c] text-[#fcfaf4] text-xs font-bold">Table of Contents →</button>
+            <button type="button" data-open-recap="monthly" class="sketch-btn px-4 py-2.5 rounded-xl bg-[#fcfaf4] text-[#24211c] border border-[#24211c] text-xs font-bold">Monthly Poster</button>
+          </div>
+        </div>`;
+    } else {
+      bookHTML = `
+        <div class="cover-shell cover-linen">
+          <div class="cover-spine"></div>
+          <div class="cover-elastic"></div>
+          <div class="cover-frame"></div>
+          <div class="relative z-10 text-left">
+            <p class="text-[10px] uppercase tracking-[0.24em] text-[#b85d3b] font-bold">Personal Sketchbook · Vol. 01</p>
+            <img src="./icon-192.png" alt="InkPath" class="w-14 h-14 rounded-2xl shadow-md object-cover mt-4 mb-3" />
+            <h3 class="text-5xl font-bold tracking-tight leading-none" style="font-family:Newsreader,Georgia,serif">InkPath</h3>
+            <p class="text-[22px] text-[#6c6458] mt-1.5" style="font-family:Caveat,cursive">Collected days, sketches &amp; paths</p>
+            <svg class="w-full h-8 my-3" viewBox="0 0 260 34" fill="none">
+              <path d="M8 22 C 62 4, 108 32, 162 16 C 198 6, 224 26, 250 14" stroke="#b85d3b" stroke-width="2.2" stroke-dasharray="5 5" stroke-linecap="round"/>
+              <circle cx="8" cy="22" r="4.5" fill="#b85d3b"/>
+              <circle cx="162" cy="16" r="3.5" fill="#24211c"/>
+              <circle cx="250" cy="14" r="4.5" fill="#b85d3b"/>
+            </svg>
+            <p class="text-xs text-[#5c5449] font-medium">${statsText} · ${shortMonth}</p>
+          </div>
+          <div class="flex flex-wrap gap-2 relative z-10 pt-3">
+            <button type="button" data-jump-page="1" class="sketch-btn px-4 py-2.5 rounded-xl bg-[#24211c] text-[#fcfaf4] text-xs font-bold shadow">Contents →</button>
+            <button type="button" data-open-recap="monthly" class="sketch-btn px-4 py-2.5 rounded-xl bg-[#fffdf9] text-[#24211c] border border-[#24211c] text-xs font-bold">Monthly Poster</button>
+          </div>
+        </div>`;
+    }
+    inner = `${themeBar}${bookHTML}`;
   } else if (page.type === 'toc') {
     inner = `
       <div class="theme-pencil rounded-3xl p-6 sm:p-8 space-y-4">
@@ -484,6 +556,12 @@ function renderNotebook() {
 
   container.innerHTML = `<div class="page-turn-anim">${inner}</div>`;
   bindEntryButtons(container);
+  container.querySelectorAll('[data-cover-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      localStorage.setItem('inkpath_cover_theme', btn.dataset.coverTheme);
+      renderNotebook();
+    });
+  });
   container.querySelectorAll('[data-jump-page]').forEach(btn => {
     btn.addEventListener('click', () => {
       notebookIndex = Number(btn.dataset.jumpPage);
@@ -744,12 +822,14 @@ async function drawRecapCanvas(scope, fmt, anchorEntry) {
     subline = 'Monthly Edition';
   }
 
-  // Header badge
-  ctx.fillStyle = '#b85d3b';
-  ctx.fillRect(pad + 42, pad + 42, 220, 48);
-  ctx.fillStyle = '#fcfaf4';
+  // Header badge (auto-sized to fit text cleanly with padding)
+  const badgeText = scope === 'weekly' ? 'WEEKLY RECAP' : 'MONTHLY EDITION';
   ctx.font = 'bold 22px Inter, sans-serif';
-  ctx.fillText(scope === 'weekly' ? 'WEEKLY RECAP' : 'MONTHLY EDITION', pad + 62, pad + 74);
+  const badgeW = Math.ceil(ctx.measureText(badgeText).width) + 44;
+  ctx.fillStyle = '#b85d3b';
+  ctx.fillRect(pad + 42, pad + 42, badgeW, 48);
+  ctx.fillStyle = '#fcfaf4';
+  ctx.fillText(badgeText, pad + 64, pad + 74);
 
   ctx.fillStyle = '#24211c';
   ctx.font = 'bold 58px Newsreader, Georgia, serif';
@@ -1734,7 +1814,7 @@ document.getElementById('pin-unlock-bypass').addEventListener('click', () => doc
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=10').then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=11').then(reg => reg.update()).catch(() => {});
 }
 
 renderAll();
