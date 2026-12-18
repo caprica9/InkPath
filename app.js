@@ -158,11 +158,20 @@ function renderMediaStrip(entry, compact) {
 
 const DEFAULT_ARTS = new Set(Object.values(STYLE_META).map(s => s.art));
 
+function isValidImgSrc(src) {
+  if (!src || typeof src !== 'string') return false;
+  if (src.startsWith('blob:')) return false;
+  if (src.startsWith('data:image/')) return src.length > 64;
+  return /^(https?:\/\/|\.\/|\/)/i.test(src);
+}
+
 function getDisplayMedia(entry) {
   const meta = STYLE_META[entry.style] || STYLE_META.pencil;
-  const mediaList = entry.media || [];
-  const isDefaultArt = !entry.art || DEFAULT_ARTS.has(entry.art) || /assets\/(pencil|watercolor|charcoal|comic)\.jpg/i.test(entry.art);
-  const coverPhoto = mediaList.find(m => m.type === 'photo' && m.isCover) || mediaList.find(m => m.type === 'photo');
+  const mediaList = (entry.media || []).filter(m => m && isValidImgSrc(m.src) || (m && m.type === 'video' && m.src));
+  const artUsable = isValidImgSrc(entry.art);
+  const isDefaultArt = !artUsable || DEFAULT_ARTS.has(entry.art) || /assets\/(pencil|watercolor|charcoal|comic)\.jpg/i.test(entry.art);
+  const coverPhoto = mediaList.find(m => m.type === 'photo' && m.isCover && isValidImgSrc(m.src))
+    || mediaList.find(m => m.type === 'photo' && isValidImgSrc(m.src));
   if (isDefaultArt && coverPhoto) {
     return {
       heroSrc: coverPhoto.src,
@@ -172,9 +181,9 @@ function getDisplayMedia(entry) {
     };
   }
   return {
-    heroSrc: entry.art || meta.art,
-    heroCaption: entry.coverCaption || '',
-    heroIsRealPhoto: Boolean(!isDefaultArt && entry.art && entry.art.startsWith('data:image/')),
+    heroSrc: artUsable ? entry.art : meta.art,
+    heroCaption: artUsable ? (entry.coverCaption || '') : '',
+    heroIsRealPhoto: Boolean(!isDefaultArt && artUsable && entry.art.startsWith('data:image/')),
     restMedia: mediaList
   };
 }
@@ -194,7 +203,7 @@ function buildEntryPageHTML(entry, compact = false) {
         </a>
       </div>
       <figure class="entry-hero-wrap rounded-xl overflow-hidden border border-black/15 bg-white m-0">
-        <img src="${disp.heroSrc}" alt="${escapeHtml(disp.heroCaption || entry.title)}" class="w-full h-auto object-cover aspect-[4/3]" />
+        <img src="${disp.heroSrc}" alt="${escapeHtml(disp.heroCaption || entry.title)}" class="w-full h-auto object-cover aspect-[4/3]" onerror="const fig=this.closest('figure'); if(fig) fig.style.display='none';" />
         ${disp.heroCaption ? `<figcaption class="text-[11px] font-semibold text-center py-1.5 px-2 bg-white/95 text-[#3f3930] font-sans border-t border-black/10 truncate">${escapeHtml(disp.heroCaption)}</figcaption>` : ''}
       </figure>
       <div>
@@ -1370,7 +1379,7 @@ function openEditModal(id) {
   // Show existing photos/videos (including cover photo & captions) so user can rename, re-pick cover, add, or remove
   const disp = getDisplayMedia(entry);
   composerMedia = [];
-  if (disp.heroIsRealPhoto && disp.heroSrc) {
+  if (disp.heroIsRealPhoto && isValidImgSrc(disp.heroSrc)) {
     composerMedia.push({ type: 'photo', src: disp.heroSrc, caption: disp.heroCaption || '', isCover: true, file: null });
     existingArtOnEdit = null;
   }
@@ -1581,10 +1590,12 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
     let finalSrc = m.src;
     if (m.type === 'photo') {
       if (m.file) {
-        finalSrc = (await compressImageToDataUrl(m.file, maxW, qual)) || m.src;
+        finalSrc = await compressImageToDataUrl(m.file, maxW, qual);
+        if (!finalSrc) finalSrc = await compressImageToDataUrl(m.file, 560, 0.55);
       } else if (m.src && m.src.startsWith('data:image/') && photoCount >= 3) {
         finalSrc = (await compressImageToDataUrl(m.src, maxW, qual)) || m.src;
       }
+      if (!finalSrc || finalSrc.startsWith('blob:')) continue;
     }
     uploadedMedia.push({
       type: m.type,
@@ -1630,9 +1641,16 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
   saveLocalEntries();
   if (fbDb && fbUser && fbMods) {
     try {
+      const cleanMedia = (newEntry.media || []).filter(m => m.src && !m.src.startsWith('blob:'));
+      let cleanArt = newEntry.art;
+      if (!isValidImgSrc(cleanArt)) {
+        const firstReal = cleanMedia.find(m => m.type === 'photo' && isValidImgSrc(m.src));
+        cleanArt = firstReal ? firstReal.src : (STYLE_META[newEntry.style] || STYLE_META.pencil).art;
+      }
       let cloudEntry = {
         ...newEntry,
-        media: (newEntry.media || []).filter(m => m.src && !m.src.startsWith('blob:')),
+        art: cleanArt,
+        media: cleanMedia,
         audioUrl: (newEntry.audioUrl && !newEntry.audioUrl.startsWith('blob:')) ? newEntry.audioUrl : null
       };
       // If multi-photo doc is still near Firestore's 1MB cap, gently re-compress images instead of dropping photos
@@ -1716,7 +1734,7 @@ document.getElementById('pin-unlock-bypass').addEventListener('click', () => doc
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=9').then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=10').then(reg => reg.update()).catch(() => {});
 }
 
 renderAll();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'inkpath-v9';
+const CACHE_NAME = 'inkpath-v10';
 const ASSETS = [
   './',
   './index.html',
