@@ -147,7 +147,9 @@ function renderMediaStrip(entry, compact) {
       ${entry.media.map(m => `
         <figure class="${cls}">
           ${m.type === 'video'
-            ? `<video src="${m.src}" controls playsinline class="w-full ${compact ? 'max-h-36' : 'max-h-64'} object-cover rounded-[2px] bg-black"></video>`
+            ? (m.src && m.src.startsWith('idb://')
+                ? `<video data-idb-src="${m.src}" controls playsinline preload="metadata" class="w-full ${compact ? 'max-h-36' : 'max-h-64'} object-cover rounded-[2px] bg-black"></video>`
+                : `<video src="${m.src}" controls playsinline preload="metadata" class="w-full ${compact ? 'max-h-36' : 'max-h-64'} object-cover rounded-[2px] bg-black"></video>`)
             : `<img src="${m.src}" alt="Attached memory" class="w-full ${compact ? 'max-h-36' : 'max-h-64'} object-cover rounded-[2px]" />`
           }
           <figcaption class="text-[11px] font-semibold text-[#3f3930] mt-1.5 text-center font-sans tracking-wide truncate px-1">${escapeHtml(m.caption || (m.type === 'video' ? 'Video clip' : ''))}</figcaption>
@@ -157,6 +159,72 @@ function renderMediaStrip(entry, compact) {
 }
 
 const DEFAULT_ARTS = new Set(Object.values(STYLE_META).map(s => s.art));
+
+// Local IndexedDB storage for video clips (free tier avoids Firestore's 1MB cap)
+const IDB_NAME = 'inkpath_media_v1';
+const IDB_STORE = 'videos';
+const idbVideoUrlCache = new Map();
+
+function openMediaDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+        req.result.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbPutVideo(key, blob) {
+  const db = await openMediaDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(blob, key);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbGetVideoUrl(key) {
+  if (!key || !key.startsWith('idb://')) return key;
+  if (idbVideoUrlCache.has(key)) return idbVideoUrlCache.get(key);
+  try {
+    const db = await openMediaDB();
+    const blob = await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+    if (!blob) return '';
+    const url = URL.createObjectURL(blob);
+    idbVideoUrlCache.set(key, url);
+    return url;
+  } catch (_) {
+    return '';
+  }
+}
+
+function hydrateIdbVideos(root = document) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('video[data-idb-src]').forEach(async v => {
+    const key = v.getAttribute('data-idb-src');
+    if (!key || v.dataset.idbLoaded === '1') return;
+    v.dataset.idbLoaded = '1';
+    const url = await idbGetVideoUrl(key);
+    if (url) {
+      v.src = url;
+    } else {
+      const cap = v.closest('figure')?.querySelector('figcaption');
+      if (cap) cap.textContent = 'Video stored on another device';
+    }
+  });
+}
+
 
 function isValidImgSrc(src) {
   if (!src || typeof src !== 'string') return false;
@@ -232,6 +300,7 @@ function buildEntryPageHTML(entry, compact = false) {
 }
 
 function bindEntryButtons(root) {
+  hydrateIdbVideos(root);
   root.querySelectorAll('[data-open-entry]').forEach(btn => btn.addEventListener('click', e => {
     e.stopPropagation();
     openEntryModal(btn.dataset.openEntry);
@@ -1231,8 +1300,21 @@ async function initFirebaseIfConfigured() {
         const cloud = [];
         snap.forEach(d => cloud.push({ id: d.id, ...d.data() }));
         if (cloud.length) {
-          const hidden = getHiddenStarterIds();
-          entries = cloud.filter(e => e && e.id && !e.id.startsWith('starter-')).sort((a, b) => b.date.localeCompare(a.date));
+          const localVideoMap = new Map();
+          entries.forEach(le => {
+            const vids = (le.media || []).filter(m => m && m.type === 'video' && m.src && m.src.startsWith('idb://'));
+            if (vids.length) localVideoMap.set(le.id, vids);
+          });
+          entries = cloud
+            .filter(e => e && e.id && !e.id.startsWith('starter-'))
+            .map(e => {
+              const cloudMedia = Array.isArray(e.media) ? e.media : [];
+              const localVids = localVideoMap.get(e.id) || [];
+              const existingKeys = new Set(cloudMedia.map(m => m && m.src));
+              const merged = cloudMedia.concat(localVids.filter(v => !existingKeys.has(v.src)));
+              return merged.length === cloudMedia.length ? e : { ...e, media: merged };
+            })
+            .sort((a, b) => b.date.localeCompare(a.date));
           saveLocalEntries();
           renderAll();
         }
@@ -1391,11 +1473,15 @@ function renderComposerMediaPreview() {
   preview.innerHTML = composerMedia.map((m, idx) => `
     <div class="relative rounded-xl overflow-hidden border ${m.isCover ? 'border-2 border-[#b85d3b] ring-1 ring-[#b85d3b]/30' : 'border-[#24211c]/20'} bg-white flex flex-col">
       <div class="relative">
-        ${m.type === 'video' ? `<video src="${m.src}" class="w-full h-24 object-cover"></video>` : `<img src="${m.src}" class="w-full h-24 object-cover" />`}
+        ${m.type === 'video'
+          ? (m.src && m.src.startsWith('idb://')
+              ? `<video data-idb-src="${m.src}" preload="metadata" playsinline muted class="w-full h-24 object-cover bg-black"></video>`
+              : `<video src="${m.src}" preload="metadata" playsinline muted class="w-full h-24 object-cover bg-black"></video>`)
+          : `<img src="${m.src}" class="w-full h-24 object-cover bg-[#f5efe2]" />`}
         ${m.type === 'photo' ? `
           <button type="button" data-set-cover="${idx}" class="absolute bottom-1 left-1 px-2 py-0.5 rounded-full text-[10px] font-bold shadow ${m.isCover ? 'bg-[#b85d3b] text-white' : 'bg-white/90 text-[#24211c] hover:bg-white'}">
             ${m.isCover ? '★ Cover' : '☆ Set Cover'}
-          </button>` : ''}
+          </button>` : `<span class="absolute bottom-1 left-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-black/75 text-white">▶ Video</span>`}
         <button type="button" data-rm-media="${idx}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-bold" title="Remove">×</button>
       </div>
       <input type="text" data-cap-media="${idx}" value="${escapeHtml(m.caption || '')}" placeholder="Photo title (optional)" class="w-full px-2 py-1.5 text-[11px] border-t border-[#24211c]/10 bg-[#fcfaf4] focus:outline-none focus:bg-white" />
@@ -1410,6 +1496,7 @@ function renderComposerMediaPreview() {
     composerMedia.forEach((item, i) => { item.isCover = (i === targetIdx); });
     renderComposerMediaPreview();
   }));
+  hydrateIdbVideos(preview);
   preview.querySelectorAll('[data-cap-media]').forEach(inp => inp.addEventListener('input', () => {
     const i = Number(inp.dataset.capMedia);
     if (composerMedia[i]) composerMedia[i].caption = inp.value;
@@ -1521,7 +1608,9 @@ document.querySelectorAll('.style-pick-btn').forEach(btn => {
 });
 
 document.getElementById('input-media').addEventListener('change', e => {
-  Array.from(e.target.files || []).forEach(file => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  files.forEach(file => {
     composerMedia.push({
       type: file.type.startsWith('video/') ? 'video' : 'photo',
       src: URL.createObjectURL(file),
@@ -1531,6 +1620,7 @@ document.getElementById('input-media').addEventListener('change', e => {
     });
   });
   renderComposerMediaPreview();
+  showToast(`Added ${files.length} ${files.length === 1 ? 'item' : 'items'} · ${composerMedia.length} attached`);
   e.target.value = '';
 });
 
@@ -1664,6 +1754,8 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
   const maxW = photoCount >= 5 ? 520 : photoCount >= 3 ? 640 : 800;
   const qual = photoCount >= 5 ? 0.54 : photoCount >= 3 ? 0.62 : 0.72;
 
+  const prevBtnText = submitBtn.textContent;
+  if (composerMedia.length) submitBtn.textContent = 'Saving media…';
   const uploadedMedia = [];
   for (let i = 0; i < composerMedia.length; i++) {
     const m = composerMedia[i];
@@ -1676,14 +1768,29 @@ document.getElementById('composer-form').addEventListener('submit', async e => {
         finalSrc = (await compressImageToDataUrl(m.src, maxW, qual)) || m.src;
       }
       if (!finalSrc || finalSrc.startsWith('blob:')) continue;
+    } else if (m.type === 'video') {
+      if (m.file) {
+        const key = `idb://vid_${entryId}_${Date.now()}_${i}`;
+        try {
+          await idbPutVideo(key, m.file);
+          idbVideoUrlCache.set(key, URL.createObjectURL(m.file));
+          finalSrc = key;
+        } catch (_) {
+          showToast('Video could not be saved locally (storage full).');
+          continue;
+        }
+      } else if (!finalSrc || finalSrc.startsWith('blob:')) {
+        continue;
+      }
     }
     uploadedMedia.push({
       type: m.type,
       src: finalSrc,
       caption: (m.caption || '').trim(),
-      isCover: Boolean(m.isCover)
+      isCover: m.type === 'photo' ? Boolean(m.isCover) : false
     });
   }
+  submitBtn.textContent = prevBtnText;
 
   let finalAudioUrl = composerAudioUrl;
 
@@ -1814,7 +1921,7 @@ document.getElementById('pin-unlock-bypass').addEventListener('click', () => doc
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=11').then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=12').then(reg => reg.update()).catch(() => {});
 }
 
 renderAll();
